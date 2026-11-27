@@ -1,6 +1,3 @@
-//! Запрос к Gemini API. Ключ подставляется здесь, в Rust,
-//! поэтому он никогда не попадает в код интерфейса.
-
 use serde_json::Value;
 use std::sync::OnceLock;
 use tauri::AppHandle;
@@ -17,8 +14,6 @@ fn client() -> &'static reqwest::Client {
     })
 }
 
-/// Принимает тело запроса generateContent (contents, tools, systemInstruction…)
-/// и возвращает ответ Gemini как есть.
 #[tauri::command]
 pub async fn gemini_generate(app: AppHandle, body: Value) -> Result<Value, String> {
     let s = settings::load(&app);

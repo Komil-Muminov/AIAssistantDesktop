@@ -35,7 +35,6 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
-            // Горячая клавиша Ctrl+Shift+Space — показать / спрятать Феномен.
             let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space);
             app.handle().plugin(
                 tauri_plugin_global_shortcut::Builder::new()
@@ -50,7 +49,6 @@ pub fn run() {
                 eprintln!("Не удалось занять Ctrl+Shift+Space: {e}");
             }
 
-            // Иконка в трее.
             let show = MenuItem::with_id(app, "show", "Показать Феномен", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
@@ -77,7 +75,6 @@ pub fn run() {
                 .build(app)?;
             Ok(())
         })
-        // Крестик прячет окно в трей, а не закрывает программу.
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();

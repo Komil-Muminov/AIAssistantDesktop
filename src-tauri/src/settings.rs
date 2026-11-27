@@ -1,7 +1,3 @@
-//! Настройки Феномена: API-ключ Gemini и модель.
-//! Хранятся в папке конфигурации приложения (%APPDATA%\com.phenomen.app\settings.json),
-//! никогда не попадают в репозиторий.
-
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
@@ -17,7 +13,6 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// Ключ из настроек, а если его нет — из переменной окружения GEMINI_API_KEY.
     pub fn effective_key(&self) -> Option<String> {
         let key = self.api_key.trim();
         if !key.is_empty() {
@@ -53,7 +48,6 @@ pub fn load(app: &AppHandle) -> Settings {
         .unwrap_or_default()
 }
 
-/// То, что видит интерфейс: сам ключ наружу не отдаём.
 #[derive(Serialize)]
 pub struct PublicSettings {
     pub has_key: bool,
@@ -69,7 +63,6 @@ pub fn get_settings(app: AppHandle) -> PublicSettings {
     }
 }
 
-/// `api_key`: None — оставить как есть, Some("") — удалить.
 #[tauri::command]
 pub fn save_settings(
     app: AppHandle,
