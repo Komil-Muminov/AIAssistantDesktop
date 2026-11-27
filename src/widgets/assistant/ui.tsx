@@ -66,9 +66,8 @@ export const Assistant = () => {
           onClick={chat.busy ? chat.stop : voice.toggleMic}
         />
 
-        {/* Top bar: subtle title + controls */}
-        <div className="pointer-events-none absolute top-4 right-5 left-5 z-10 flex items-center justify-between">
-          <span className="text-[11px] font-medium tracking-[0.28em] uppercase text-muted/60">PHENOMEN</span>
+        {/* Top bar: subtle controls */}
+        <div className="pointer-events-none absolute top-4 right-5 left-5 z-10 flex items-center justify-end">
           <div className="pointer-events-auto flex items-center gap-1 opacity-60 transition-opacity hover:opacity-100">
             <Tooltip title={wake.enabled ? "Просыпание «Феномен»: вкл" : "Включить просыпание «Феномен»"}>
               <Button
@@ -93,6 +92,21 @@ export const Assistant = () => {
               />
             </Tooltip>
           </div>
+        </div>
+
+        {/* Centered PHENOMEN emblem inside the particle core */}
+        <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
+          <span
+            className={`text-sm font-semibold tracking-[0.42em] pl-[0.42em] uppercase transition-all duration-500 ${
+              voice.recording
+                ? "scale-110 text-amber-200 drop-shadow-[0_0_20px_rgba(255,190,60,0.85)]"
+                : chat.busy
+                  ? "animate-pulse text-amber-100 drop-shadow-[0_0_18px_rgba(255,140,20,0.85)]"
+                  : "text-amber-100/90 drop-shadow-[0_0_14px_rgba(255,140,20,0.65)]"
+            }`}
+          >
+            PHENOMEN
+          </span>
         </div>
 
         {/* Center status */}
