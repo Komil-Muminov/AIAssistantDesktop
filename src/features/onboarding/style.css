@@ -1,0 +1,7 @@
+.onboarding__orb {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #22d3ee, #7c5cff 60%, #2b1a6b);
+  box-shadow: 0 0 24px rgba(124, 92, 255, 0.55);
+}

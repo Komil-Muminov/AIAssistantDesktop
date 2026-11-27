@@ -4,6 +4,22 @@ export const TauriCommands = {
   geminiGenerate: "gemini_generate",
   runTool: "run_tool",
   systemInfo: "system_info",
+  verifyKey: "verify_key",
+  loadWakeModel: "load_wake_model",
+} as const;
+
+export const AI_STUDIO_URL = "https://aistudio.google.com/apikey";
+export const WAKE_WORD = "феномен";
+export const WAKE_GRAMMAR = JSON.stringify([WAKE_WORD, "[unk]"]);
+export const VOICE_SAMPLE_RATE = 16000;
+export const VOICE_MAX_SECONDS = 30;
+export const SILENCE_RMS = 0.012;
+export const SILENCE_STOP_MS = 1500;
+export const SPEECH_LANG = "ru-RU";
+
+export const PrefKeys = {
+  voiceReplies: "phenomen.voiceReplies",
+  wakeWord: "phenomen.wakeWord",
 } as const;
 
 export const AGENT_MAX_STEPS = 10;
@@ -27,6 +43,7 @@ export const TOOL_LABELS: Record<string, string> = {
   launch_app: "🚀 Запускаю программу",
   read_clipboard: "📋 Читаю буфер обмена",
   write_clipboard: "📋 Копирую в буфер",
+  capture_screen: "🖥 Смотрю на экран",
   create_folder: "📁 Создаю папку",
   move_path: "↪️ Перемещаю",
   delete_to_trash: "🗑 Удаляю в Корзину",
@@ -38,4 +55,9 @@ export const AgentTexts = {
   tooLong: "Задача оказалась слишком длинной — я остановился. Попробуй разбить её на шаги.",
   declined: "Пользователь отказался выполнять это действие.",
   noKey: "Вставь API-ключ из Google AI Studio.",
+  voiceMessage: "🎙 Голосовое сообщение",
+  voicePrompt: "Это голосовое сообщение пользователя. Пойми, что он сказал, и выполни просьбу.",
+  micDenied: "Нет доступа к микрофону. Разреши его в Параметры → Конфиденциальность → Микрофон.",
+  wakeLoading: "Загружаю модель для слова «Феномен» (~45 МБ, один раз)…",
+  wakeReady: "Слушаю. Скажи «Феномен», чтобы позвать меня.",
 } as const;

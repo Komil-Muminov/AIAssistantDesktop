@@ -14,6 +14,23 @@ fn client() -> &'static reqwest::Client {
     })
 }
 
+const MODELS_URL: &str = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1";
+
+#[tauri::command]
+pub async fn verify_key(key: String) -> Result<(), String> {
+    let resp = client()
+        .get(MODELS_URL)
+        .header("x-goog-api-key", key.trim())
+        .send()
+        .await
+        .map_err(|e| format!("Нет связи с Google: {e}"))?;
+    match resp.status().as_u16() {
+        200 => Ok(()),
+        400 | 401 | 403 => Err("Ключ не подходит. Проверь, что скопировал его целиком.".into()),
+        code => Err(format!("Google ответил ошибкой {code}. Попробуй ещё раз.")),
+    }
+}
+
 #[tauri::command]
 pub async fn gemini_generate(app: AppHandle, body: Value) -> Result<Value, String> {
     let s = settings::load(&app);

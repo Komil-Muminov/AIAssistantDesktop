@@ -1,4 +1,5 @@
 mod gemini;
+mod wake;
 mod settings;
 mod tools;
 
@@ -85,6 +86,8 @@ pub fn run() {
             settings::get_settings,
             settings::save_settings,
             gemini::gemini_generate,
+            gemini::verify_key,
+            wake::load_wake_model,
             tools::run_tool,
             tools::system_info,
         ])

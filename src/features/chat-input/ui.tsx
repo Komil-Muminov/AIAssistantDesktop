@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Input } from "antd";
 import type { TextAreaRef } from "antd/es/input/TextArea";
-import { SendOutlined } from "@ant-design/icons";
+import { AudioOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
 import { Tooltip } from "@/shared/ui";
 
 interface IProps {
   disabled: boolean;
   focusSignal: number;
+  recording: boolean;
   onSend: (text: string) => void;
+  onToggleMic: () => void;
 }
 
-export const ChatInput = ({ disabled, focusSignal, onSend }: IProps) => {
+export const ChatInput = ({ disabled, focusSignal, recording, onSend, onToggleMic }: IProps) => {
   const [value, setValue] = useState("");
   const ref = useRef<TextAreaRef>(null);
 
@@ -39,9 +41,17 @@ export const ChatInput = ({ disabled, focusSignal, onSend }: IProps) => {
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={onKeyDown}
         autoSize={{ minRows: 1, maxRows: 5 }}
-        placeholder="Спроси или попроси что-нибудь…"
-        disabled={disabled}
+        placeholder={recording ? "Слушаю… говори" : "Спроси или попроси что-нибудь…"}
+        disabled={disabled || recording}
       />
+      <Tooltip title={recording ? "Остановить и отправить" : "Сказать голосом"}>
+        <Button
+          danger={recording}
+          icon={recording ? <StopOutlined /> : <AudioOutlined />}
+          onClick={onToggleMic}
+          disabled={disabled && !recording}
+        />
+      </Tooltip>
       <Tooltip title="Отправить">
         <Button type="primary" icon={<SendOutlined />} onClick={submit} disabled={disabled || !value.trim()} />
       </Tooltip>

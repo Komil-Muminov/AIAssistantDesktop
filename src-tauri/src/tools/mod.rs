@@ -1,6 +1,7 @@
 mod modify;
 mod open;
 mod paths;
+mod screen;
 mod search;
 
 use serde_json::{json, Value};
@@ -33,6 +34,7 @@ fn dispatch(app: &AppHandle, name: &str, args: &Value) -> ToolResult {
         "open_url" => open::open_url(app, args),
         "launch_app" => open::launch_app(args),
         "read_clipboard" => open::read_clipboard(app),
+        "capture_screen" => screen::capture_screen(app),
         "write_clipboard" => open::write_clipboard(app, args),
         "create_folder" => modify::create_folder(app, args),
         "move_path" => modify::move_path(app, args),

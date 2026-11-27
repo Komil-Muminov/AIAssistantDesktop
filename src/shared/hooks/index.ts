@@ -1,0 +1,1 @@
+export { usePref } from "./usePref";

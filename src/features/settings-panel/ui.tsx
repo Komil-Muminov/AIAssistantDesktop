@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Input } from "antd";
+import { Button, Input, Switch } from "antd";
 import { DEFAULT_MODEL } from "@/shared/config";
 import { If } from "@/shared/ui";
 
@@ -7,11 +7,27 @@ interface IProps {
   hasKey: boolean;
   model: string;
   error: string;
+  voiceReplies: boolean;
+  wakeWord: boolean;
+  wakeStatus: string;
+  onToggleVoice: (on: boolean) => void;
+  onToggleWake: (on: boolean) => void;
   onSave: (apiKey: string | null, model: string) => void;
   onCancel: () => void;
 }
 
-export const SettingsPanel = ({ hasKey, model, error, onSave, onCancel }: IProps) => {
+export const SettingsPanel = ({
+  hasKey,
+  model,
+  error,
+  voiceReplies,
+  wakeWord,
+  wakeStatus,
+  onToggleVoice,
+  onToggleWake,
+  onSave,
+  onCancel,
+}: IProps) => {
   const [key, setKey] = useState("");
   const [modelValue, setModelValue] = useState(model);
 
@@ -39,6 +55,17 @@ export const SettingsPanel = ({ hasKey, model, error, onSave, onCancel }: IProps
       <p className="m-0 text-xs text-muted">
         Ключ: Google AI Studio → Get API key. Он хранится только у тебя на компьютере.
       </p>
+      <label className="flex items-center justify-between text-sm">
+        Отвечать голосом
+        <Switch size="small" checked={voiceReplies} onChange={onToggleVoice} />
+      </label>
+      <label className="flex items-center justify-between text-sm">
+        Слушать слово «Феномен»
+        <Switch size="small" checked={wakeWord} onChange={onToggleWake} />
+      </label>
+      <If condition={!!wakeStatus}>
+        <p className="m-0 text-xs text-muted">{wakeStatus}</p>
+      </If>
       <If condition={!!error}>
         <p className="m-0 text-xs text-danger">{error}</p>
       </If>

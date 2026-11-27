@@ -11,5 +11,11 @@ const toSettings = (raw: IRawSettings): ISettings => ({ hasKey: raw?.has_key ?? 
 
 export const fetchSettings = async () => toSettings(await invoke<IRawSettings>(TauriCommands.getSettings));
 
-export const saveSettings = async (apiKey: string | null, model: string) =>
+export const verifyKey = (key: string) => invoke<void>(TauriCommands.verifyKey, { key });
+
+export const openUrl = (url: string) => invoke(TauriCommands.runTool, { name: "open_url", args: { url } });
+
+export const loadWakeModel = () => invoke<ArrayBuffer>(TauriCommands.loadWakeModel);
+
+export const saveSettings =async (apiKey: string | null, model: string) =>
   toSettings(await invoke<IRawSettings>(TauriCommands.saveSettings, { apiKey, model }));
