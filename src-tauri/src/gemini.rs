@@ -265,3 +265,31 @@ pub async fn gemini_stream(app: AppHandle, body: Value, on_chunk: Channel<Value>
     emit_events(&mut buffer, &on_chunk);
     Ok(())
 }
+
+#[tauri::command]
+pub async fn tts_speak(app: AppHandle, text: String, lang: String) -> Result<Vec<u8>, String> {
+    let s = settings::load(&app);
+    let client = client_for(&s.proxy)?;
+    let url = reqwest::Url::parse_with_params(
+        "https://translate.google.com/translate_tts",
+        &[
+            ("ie", "UTF-8"),
+            ("client", "tw-ob"),
+            ("tl", lang.trim()),
+            ("q", text.trim()),
+        ],
+    )
+    .map_err(|e| format!("TTS url error: {e}"))?;
+    let resp = client
+        .get(url)
+        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+        .timeout(std::time::Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(|e| format!("TTS error: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("TTS HTTP {}", resp.status()));
+    }
+    let bytes = resp.bytes().await.map_err(|e| format!("TTS read error: {e}"))?;
+    Ok(bytes.to_vec())
+}

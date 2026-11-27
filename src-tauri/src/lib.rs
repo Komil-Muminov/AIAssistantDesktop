@@ -93,6 +93,7 @@ pub fn run() {
             settings::set_autostart,
             gemini::gemini_stream,
             gemini::gemini_cancel,
+            gemini::tts_speak,
             store::store_get,
             store::store_set,
             gemini::verify_key,

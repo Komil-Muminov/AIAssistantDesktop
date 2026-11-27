@@ -5,6 +5,7 @@ export const TauriCommands = {
   setAutostart: "set_autostart",
   geminiStream: "gemini_stream",
   geminiCancel: "gemini_cancel",
+  ttsSpeak: "tts_speak",
   storeGet: "store_get",
   storeSet: "store_set",
   runTool: "run_tool",
