@@ -1,0 +1,73 @@
+.chat__orb {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #22d3ee, #7c5cff 60%, #2b1a6b);
+  box-shadow: 0 0 14px rgba(124, 92, 255, 0.5);
+}
+
+.chat__markdown p {
+  margin: 0 0 6px;
+}
+
+.chat__markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.chat__markdown ul,
+.chat__markdown ol {
+  margin: 4px 0 6px;
+  padding-left: 20px;
+}
+
+.chat__markdown code {
+  background: #0d0f14;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.chat__markdown pre {
+  background: #0d0f14;
+  padding: 10px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 6px 0;
+}
+
+.chat__markdown pre code {
+  padding: 0;
+}
+
+.chat__markdown a {
+  color: #22d3ee;
+}
+
+.chat__typing {
+  display: flex;
+  gap: 4px;
+  padding: 6px 4px;
+}
+
+.chat__typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8a92a6;
+  animation: chat__blink 1s infinite;
+}
+
+.chat__typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.chat__typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes chat__blink {
+  50% {
+    opacity: 0.2;
+  }
+}

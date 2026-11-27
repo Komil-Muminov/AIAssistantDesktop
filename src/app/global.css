@@ -1,0 +1,34 @@
+@layer theme, base, antd, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme {
+  --color-bg: #0d0f14;
+  --color-panel: #151922;
+  --color-panel-2: #1c2130;
+  --color-line: #262c3d;
+  --color-fg: #e8eaf0;
+  --color-muted: #8a92a6;
+  --color-accent: #7c5cff;
+  --color-danger: #ff6b6b;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    height: 100%;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    color-scheme: dark;
+    font: 14px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+}

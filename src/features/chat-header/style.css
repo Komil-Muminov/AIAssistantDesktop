@@ -1,0 +1,19 @@
+.header__orb {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #22d3ee, #7c5cff 60%, #2b1a6b);
+  box-shadow: 0 0 14px rgba(124, 92, 255, 0.5);
+}
+
+.header__orb-busy {
+  animation: header__pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes header__pulse {
+  50% {
+    transform: scale(0.85);
+    box-shadow: 0 0 22px rgba(34, 211, 238, 0.6);
+  }
+}
