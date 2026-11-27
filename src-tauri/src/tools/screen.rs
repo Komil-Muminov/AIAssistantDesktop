@@ -46,5 +46,5 @@ pub fn capture_screen(app: &AppHandle) -> ToolResult {
     if let Some(w) = window.as_ref().filter(|_| was_visible) {
         let _ = w.show();
     }
-    Ok(json!({ "image_jpeg_base64": to_jpeg_base64(shot?)? }))
+    Ok(json!({ "inline_base64": to_jpeg_base64(shot?)?, "inline_mime": "image/jpeg" }))
 }

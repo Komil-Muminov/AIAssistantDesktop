@@ -5,6 +5,7 @@ import { usePref } from "@/shared/hooks";
 import { startWakeListener, type IWakeListener } from "@/shared/lib/voice";
 
 const showWindow = async () => {
+  if (!("__TAURI_INTERNALS__" in window)) return;
   const w = getCurrentWindow();
   await w.unminimize();
   await w.show();

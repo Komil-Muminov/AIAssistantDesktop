@@ -4,7 +4,9 @@
   "description": "",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev:vite": "vite",
+    "predev": "powershell -NoProfile -Command \"Stop-Process -Name phenomen -Force -ErrorAction SilentlyContinue; Get-NetTCPConnection -LocalPort 1420 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }; exit 0\"",
+    "dev": "tauri dev",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "tauri": "tauri"

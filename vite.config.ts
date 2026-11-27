@@ -10,6 +10,19 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   envDir: fileURLToPath(new URL(".", import.meta.url)),
   clearScreen: false,
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "antd", test: /node_modules[\\/](antd|@ant-design|rc-)/ },
+            { name: "markdown", test: /node_modules[\\/](react-markdown|remark|rehype|unified|micromark|mdast)/ },
+            { name: "vendor", test: /node_modules/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 1420,
     strictPort: true,

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { AgentTexts } from "@/shared/config";
-import { startRecording, stopSpeaking, type IRecorder } from "@/shared/lib/voice";
+import { playWakeChime, startRecording, stopSpeaking, type IRecorder } from "@/shared/lib/voice";
 import type { TMessageKind } from "@/entities/message";
 
 export const useVoice = (
@@ -10,12 +10,15 @@ export const useVoice = (
 ) => {
   const recorder = useRef<IRecorder | null>(null);
   const [recording, setRecording] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
 
   const finish = useCallback(() => {
     const rec = recorder.current;
     recorder.current = null;
     setRecording(false);
-    if (rec) onAudio(rec.stop());
+    setMicLevel(0);
+    const wav = rec?.stop();
+    if (wav) onAudio(wav);
   }, [onAudio]);
 
   const start = useCallback(
@@ -23,9 +26,11 @@ export const useVoice = (
       if (busy || recorder.current) return;
       stopSpeaking();
       try {
-        recorder.current = await startRecording(finish, autoStopOnSilence);
+        playWakeChime();
+        recorder.current = await startRecording(finish, autoStopOnSilence, setMicLevel);
         setRecording(true);
       } catch {
+        setMicLevel(0);
         notify("error", `⚠ ${AgentTexts.micDenied}`);
       }
     },
@@ -38,7 +43,8 @@ export const useVoice = (
     recorder.current?.cancel();
     recorder.current = null;
     setRecording(false);
+    setMicLevel(0);
   }, []);
 
-  return { recording, toggleMic, listenOnce: start, cancel };
+  return { recording, micLevel, toggleMic, listenOnce: start, cancel };
 };

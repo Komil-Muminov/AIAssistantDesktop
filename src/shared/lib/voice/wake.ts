@@ -1,4 +1,3 @@
-import { createModel } from "vosk-browser";
 import { loadWakeModel } from "@/shared/api";
 import { WAKE_GRAMMAR, WAKE_WORD } from "@/shared/config";
 import { openMic } from "./mic";
@@ -11,7 +10,7 @@ export interface IWakeListener {
 const COOLDOWN_MS = 2000;
 
 export const startWakeListener = async (onWake: () => void): Promise<IWakeListener> => {
-  const bytes = await loadWakeModel();
+  const [{ createModel }, bytes] = await Promise.all([import("vosk-browser"), loadWakeModel()]);
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/gzip" }));
   const model = await createModel(url);
   let paused = false;

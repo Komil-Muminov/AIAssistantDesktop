@@ -1,2 +1,2 @@
 export { Agent } from "./agent";
-export type { IAgentHooks, TPart } from "./model";
+export type { IAgentHooks, IContent, IUsageInfo, TPart } from "./model";

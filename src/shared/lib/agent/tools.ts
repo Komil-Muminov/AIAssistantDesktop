@@ -1,3 +1,5 @@
+import { EXTRA_TOOL_DECLARATIONS } from "./toolsExtra";
+
 const str = (description: string) => ({ type: "STRING", description });
 
 const obj = (properties: Record<string, object>, required: string[]) => ({ type: "OBJECT", properties, required });
@@ -77,4 +79,5 @@ export const TOOL_DECLARATIONS = [
     description: "Создаёт или перезаписывает текстовый файл.",
     parameters: obj({ path: str("Путь к файлу"), content: str("Содержимое") }, ["path", "content"]),
   },
+  ...EXTRA_TOOL_DECLARATIONS,
 ];

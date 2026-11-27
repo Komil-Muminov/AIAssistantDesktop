@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Input, Steps } from "antd";
 import { KeyOutlined, LinkOutlined } from "@ant-design/icons";
-import { If } from "@/shared/ui";
+import { If, RobotCompanion } from "@/shared/ui";
 
 interface IProps {
   checking: boolean;
@@ -23,7 +23,7 @@ export const Onboarding = ({ checking, error, onOpenStudio, onSubmit }: IProps) 
   return (
     <section className="m-auto flex w-full max-w-90 flex-col gap-5 p-6">
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="onboarding__orb" />
+        <RobotCompanion state="idle" size={108} />
         <h2 className="m-0 text-lg font-semibold">Привет, я Феномен</h2>
         <p className="m-0 text-muted">Чтобы я заработал, подключи бесплатный ключ Gemini.</p>
       </div>

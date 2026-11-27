@@ -1,7 +1,12 @@
 export const TauriCommands = {
   getSettings: "get_settings",
   saveSettings: "save_settings",
-  geminiGenerate: "gemini_generate",
+  getAutostart: "get_autostart",
+  setAutostart: "set_autostart",
+  geminiStream: "gemini_stream",
+  geminiCancel: "gemini_cancel",
+  storeGet: "store_get",
+  storeSet: "store_set",
   runTool: "run_tool",
   systemInfo: "system_info",
   verifyKey: "verify_key",
@@ -13,6 +18,7 @@ export const WAKE_WORD = "феномен";
 export const WAKE_GRAMMAR = JSON.stringify([WAKE_WORD, "[unk]"]);
 export const VOICE_SAMPLE_RATE = 16000;
 export const VOICE_MAX_SECONDS = 30;
+export const VOICE_NO_SPEECH_MS = 6000;
 export const SILENCE_RMS = 0.012;
 export const SILENCE_STOP_MS = 1500;
 export const SPEECH_LANG = "ru-RU";
@@ -20,10 +26,23 @@ export const SPEECH_LANG = "ru-RU";
 export const PrefKeys = {
   voiceReplies: "phenomen.voiceReplies",
   wakeWord: "phenomen.wakeWord",
+  alwaysOnTop: "phenomen.alwaysOnTop",
+  webSearch: "phenomen.webSearch",
+  templates: "phenomen.templates",
+  ttsVoice: "phenomen.ttsVoice",
+  ttsRate: "phenomen.ttsRate",
+  micDevice: "phenomen.micDevice",
+  theme: "phenomen.theme",
+  jarvisStyle: "phenomen.jarvisStyle",
 } as const;
 
 export const AGENT_MAX_STEPS = 10;
-export const DEFAULT_MODEL = "gemini-flash-latest";
+export const AGENT_STEP_DELAY_MS = 1200;
+export const DEFAULT_MODEL = "gemini-flash-lite-latest";
+export const MODEL_PRESETS = [
+  { value: "gemini-flash-lite-latest", label: "Flash Lite (экономичная)" },
+  { value: "gemini-flash-latest", label: "Flash (стандартная)" },
+] as const;
 export const HOTKEY_LABEL = "Ctrl+Shift+Space";
 export const ACCENT_COLOR = "#7c5cff";
 
@@ -44,20 +63,36 @@ export const TOOL_LABELS: Record<string, string> = {
   read_clipboard: "📋 Читаю буфер обмена",
   write_clipboard: "📋 Копирую в буфер",
   capture_screen: "🖥 Смотрю на экран",
+  read_document: "📑 Читаю документ",
+  remember: "🧠 Запоминаю",
+  forget: "🧠 Забываю",
+  set_reminder: "⏰ Ставлю напоминание",
+  list_reminders: "⏰ Смотрю напоминания",
+  cancel_reminder: "⏰ Отменяю напоминание",
+  system_control: "🎛 Управляю компьютером",
   create_folder: "📁 Создаю папку",
   move_path: "↪️ Перемещаю",
   delete_to_trash: "🗑 Удаляю в Корзину",
   write_text_file: "✏️ Пишу файл",
+  fetch_url: "🌐 Читаю страницу",
+  run_command: "💻 Выполняю команду",
 };
 
 export const AgentTexts = {
   done: "Готово.",
+  cancelled: "Запрос остановлен.",
   tooLong: "Задача оказалась слишком длинной — я остановился. Попробуй разбить её на шаги.",
   declined: "Пользователь отказался выполнять это действие.",
   noKey: "Вставь API-ключ из Google AI Studio.",
   voiceMessage: "🎙 Голосовое сообщение",
-  voicePrompt: "Это голосовое сообщение пользователя. Пойми, что он сказал, и выполни просьбу.",
+  voicePrompt:
+    "Это голосовое сообщение пользователя. Сначала на первой строке напиши точную расшифровку его слов строго в формате [Вы: «текст»], а со следующей строки выполни просьбу и ответь.",
   micDenied: "Нет доступа к микрофону. Разреши его в Параметры → Конфиденциальность → Микрофон.",
   wakeLoading: "Загружаю модель для слова «Феномен» (~45 МБ, один раз)…",
   wakeReady: "Слушаю. Скажи «Феномен», чтобы позвать меня.",
 } as const;
+
+export const StoreNames = { history: "history", memory: "memory" } as const;
+export const REMINDER_EVENT = "reminder";
+export const HISTORY_MAX_CONTENTS = 40;
+export const HISTORY_MAX_MESSAGES = 200;

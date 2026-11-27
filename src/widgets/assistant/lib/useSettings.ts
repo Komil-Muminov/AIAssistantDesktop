@@ -6,7 +6,7 @@ import type { ISettings } from "@/shared/model";
 const errorText = (e: unknown) => String(e).replace(/^Error:\s*/, "");
 
 export const useSettings = () => {
-  const [settings, setSettings] = useState<ISettings>({ hasKey: false, model: DEFAULT_MODEL });
+  const [settings, setSettings] = useState<ISettings>({ hasKey: false, model: DEFAULT_MODEL, proxy: "" });
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
@@ -19,10 +19,10 @@ export const useSettings = () => {
       .finally(() => setLoaded(true));
   }, []);
 
-  const save = useCallback(async (apiKey: string | null, model: string) => {
+  const save = useCallback(async (apiKey: string | null, model: string, proxy: string) => {
     setError("");
     try {
-      const s = await saveSettings(apiKey, model);
+      const s = await saveSettings(apiKey, model, proxy);
       setSettings(s);
       setOpen(!s?.hasKey);
       if (!s?.hasKey) setError(AgentTexts.noKey);

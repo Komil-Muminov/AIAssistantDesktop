@@ -1,16 +1,25 @@
 import { invoke } from "@tauri-apps/api/core";
-import { AGENT_MAX_STEPS, AgentTexts, TauriCommands } from "@/shared/config";
+import { AGENT_MAX_STEPS, AGENT_STEP_DELAY_MS, AgentTexts, HISTORY_MAX_CONTENTS, TauriCommands } from "@/shared/config";
 import { confirmationFor } from "./confirm";
+import { compactHistory } from "./history";
 import { buildSystemPrompt } from "./prompt";
+import { streamGenerate, visibleText } from "./stream";
 import { TOOL_DECLARATIONS } from "./tools";
 import type { IAgentHooks, IContent, TPart } from "./model";
 
-const extractText = (parts: TPart[]) =>
-  parts
-    .filter((p) => typeof p?.text === "string" && !p?.thought)
-    .map((p) => p.text)
-    .join("")
-    .trim();
+const sleepWithSignal = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new Error(AgentTexts.cancelled));
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error(AgentTexts.cancelled));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 
 const runCall = async (fc: TPart, hooks: IAgentHooks) => {
   const args = fc?.args ?? {};
@@ -19,9 +28,10 @@ const runCall = async (fc: TPart, hooks: IAgentHooks) => {
   if (!allowed) return { response: { error: AgentTexts.declined }, extra: [] };
   hooks.onTool(fc?.name);
   try {
-    const { image_jpeg_base64: image, ...result } = await invoke<TPart>(TauriCommands.runTool, { name: fc?.name, args });
-    const extra = image ? [{ inlineData: { mimeType: "image/jpeg", data: image } }] : [];
-    return { response: { result: image ? { screenshot: "прикреплён ниже" } : result }, extra };
+    const raw = await invoke<TPart>(TauriCommands.runTool, { name: fc?.name, args });
+    const { inline_base64: data, inline_mime: mimeType, ...result } = raw ?? {};
+    const extra = data ? [{ inlineData: { mimeType, data } }] : [];
+    return { response: { result: data ? { ...result, attachment: "файл приложен ниже" } : result }, extra };
   } catch (e) {
     return { response: { error: String(e) }, extra: [] };
   }
@@ -34,31 +44,53 @@ export class Agent {
     this.history = [];
   };
 
-  private request = async () => {
-    const res = await invoke<any>(TauriCommands.geminiGenerate, {
-      body: {
-        systemInstruction: { parts: [{ text: await buildSystemPrompt() }] },
-        contents: this.history,
-        tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+  load = (contents: IContent[]) => {
+    this.history = Array.isArray(contents) ? contents : [];
+  };
+
+  snapshot = () => compactHistory(this.history);
+
+  private request = async (
+    hooks: IAgentHooks,
+    step: number,
+    systemInstruction: string,
+    signal?: AbortSignal,
+    googleSearch?: boolean,
+  ) => {
+    if (signal?.aborted) throw new Error(AgentTexts.cancelled);
+    const body = {
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: this.history,
+      tools: [googleSearch ? { googleSearch: {} } : { functionDeclarations: TOOL_DECLARATIONS }],
+    };
+    const { parts, reason } = await streamGenerate(
+      body,
+      (text) => {
+        hooks.onStatus?.("");
+        hooks.onText(step, text);
       },
-    });
-    const cand = res?.candidates?.[0];
-    const parts: TPart[] | undefined = cand?.content?.parts;
-    if (!parts?.length) {
-      const reason = res?.promptFeedback?.blockReason ?? cand?.finishReason ?? "пустой ответ";
-      throw new Error(`Gemini не ответил (${reason}).`);
-    }
+      hooks.onStatus,
+      hooks.onUsage,
+    );
+    if (!parts.length) throw new Error(`Gemini не ответил (${reason ?? "пустой ответ"}).`);
     this.history.push({ role: "model", parts });
     return parts;
   };
 
-  private step = async (hooks: IAgentHooks) => {
-    const parts = await this.request();
+  private step = async (
+    hooks: IAgentHooks,
+    step: number,
+    systemInstruction: string,
+    signal?: AbortSignal,
+    googleSearch?: boolean,
+  ) => {
+    const parts = await this.request(hooks, step, systemInstruction, signal, googleSearch);
     const calls = parts.filter((p) => p?.functionCall).map((p) => p.functionCall);
-    if (!calls.length) return extractText(parts) || AgentTexts.done;
+    if (!calls.length) return visibleText(parts) || AgentTexts.done;
     const responses: TPart[] = [];
     const extras: TPart[] = [];
     for (const fc of calls) {
+      if (signal?.aborted) throw new Error(AgentTexts.cancelled);
       const { response, extra } = await runCall(fc, hooks);
       responses.push({ functionResponse: { name: fc?.name, ...(fc?.id ? { id: fc.id } : {}), response } });
       extras.push(...extra);
@@ -67,17 +99,26 @@ export class Agent {
     return null;
   };
 
-  send = async (parts: TPart[], hooks: IAgentHooks) => {
+  send = async (parts: TPart[], hooks: IAgentHooks, signal?: AbortSignal, googleSearch?: boolean) => {
+    if (this.history.length > HISTORY_MAX_CONTENTS) {
+      this.history = compactHistory(this.history);
+    }
     const checkpoint = this.history.length;
     this.history.push({ role: "user", parts });
     try {
+      const systemInstruction = await buildSystemPrompt();
       for (let i = 0; i < AGENT_MAX_STEPS; i++) {
-        const answer = await this.step(hooks);
+        if (i > 0) await sleepWithSignal(AGENT_STEP_DELAY_MS, signal);
+        const answer = await this.step(hooks, i, systemInstruction, signal, googleSearch);
         if (answer !== null) return answer;
       }
       return AgentTexts.tooLong;
     } catch (e) {
-      this.history.length = checkpoint;
+      if (this.history.length <= checkpoint + 1) {
+        this.history.length = checkpoint;
+      } else if (this.history[this.history.length - 1]?.role === "user") {
+        this.history.push({ role: "model", parts: [{ text: "[Выполнение прервано ошибкой]" }] });
+      }
       throw e;
     }
   };

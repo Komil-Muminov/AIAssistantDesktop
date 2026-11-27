@@ -7,7 +7,7 @@ export const useEscapeToHide = (settingsOpen: boolean, closeSettings: () => void
       if (e.key !== "Escape") return;
       cancelRecording();
       if (settingsOpen) return closeSettings();
-      getCurrentWindow().hide();
+      if ("__TAURI_INTERNALS__" in window) void getCurrentWindow().hide();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

@@ -1,0 +1,62 @@
+@keyframes jv-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes jv-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes jv-breathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+.jv-ring-outer {
+  transform-origin: 100px 100px;
+  animation: jv-spin-cw 18s linear infinite;
+}
+
+.jv-ring-mid {
+  transform-origin: 100px 100px;
+  animation: jv-spin-ccw 11s linear infinite;
+}
+
+.jv-ring-inner {
+  transform-origin: 100px 100px;
+  animation: jv-spin-cw 6s linear infinite;
+}
+
+.jv-thinking .jv-ring-outer {
+  animation-duration: 3.5s;
+}
+
+.jv-thinking .jv-ring-mid {
+  animation-duration: 2.2s;
+}
+
+.jv-thinking .jv-ring-inner {
+  animation-duration: 1.4s;
+}
+
+.jv-core {
+  transform-origin: 100px 100px;
+  animation: jv-breathe 3s ease-in-out infinite;
+  transition: transform 75ms ease-out;
+}

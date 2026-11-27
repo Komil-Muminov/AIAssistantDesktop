@@ -1,4 +1,6 @@
 mod gemini;
+mod reminders;
+mod store;
 mod wake;
 mod settings;
 mod tools;
@@ -35,7 +37,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
+            reminders::restore(app.handle());
             let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space);
             app.handle().plugin(
                 tauri_plugin_global_shortcut::Builder::new()
@@ -85,7 +89,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::save_settings,
-            gemini::gemini_generate,
+            settings::get_autostart,
+            settings::set_autostart,
+            gemini::gemini_stream,
+            gemini::gemini_cancel,
+            store::store_get,
+            store::store_set,
             gemini::verify_key,
             wake::load_wake_model,
             tools::run_tool,

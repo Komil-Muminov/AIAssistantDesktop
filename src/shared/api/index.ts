@@ -1,21 +1,43 @@
 import { invoke } from "@tauri-apps/api/core";
-import { TauriCommands } from "@/shared/config";
+import { DEFAULT_MODEL, TauriCommands } from "@/shared/config";
 import type { ISettings } from "@/shared/model";
+
+const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 interface IRawSettings {
   has_key: boolean;
   model: string;
+  proxy?: string;
 }
 
-const toSettings = (raw: IRawSettings): ISettings => ({ hasKey: raw?.has_key ?? false, model: raw?.model ?? "" });
+const toSettings = (raw: IRawSettings): ISettings => ({
+  hasKey: raw?.has_key ?? false,
+  model: raw?.model ?? "",
+  proxy: raw?.proxy ?? "",
+});
 
-export const fetchSettings = async () => toSettings(await invoke<IRawSettings>(TauriCommands.getSettings));
+export const fetchSettings = async (): Promise<ISettings> =>
+  isTauri()
+    ? toSettings(await invoke<IRawSettings>(TauriCommands.getSettings))
+    : { hasKey: false, model: DEFAULT_MODEL, proxy: "" };
 
 export const verifyKey = (key: string) => invoke<void>(TauriCommands.verifyKey, { key });
 
 export const openUrl = (url: string) => invoke(TauriCommands.runTool, { name: "open_url", args: { url } });
 
+export const loadStore = async <T,>(name: string): Promise<T | null> =>
+  isTauri() ? invoke<T | null>(TauriCommands.storeGet, { name }) : null;
+
+export const saveStore = async (name: string, value: unknown): Promise<void> =>
+  isTauri() ? invoke<void>(TauriCommands.storeSet, { name, value }) : undefined;
+
 export const loadWakeModel = () => invoke<ArrayBuffer>(TauriCommands.loadWakeModel);
 
-export const saveSettings =async (apiKey: string | null, model: string) =>
-  toSettings(await invoke<IRawSettings>(TauriCommands.saveSettings, { apiKey, model }));
+export const saveSettings = async (apiKey: string | null, model: string, proxy?: string) =>
+  toSettings(await invoke<IRawSettings>(TauriCommands.saveSettings, { apiKey, model, proxy }));
+
+export const getAutostart = async () => (isTauri() ? invoke<boolean>(TauriCommands.getAutostart) : false);
+
+export const setAutostart = (enabled: boolean) => invoke<boolean>(TauriCommands.setAutostart, { enabled });
+
+export const cancelGemini = () => invoke<void>(TauriCommands.geminiCancel);
