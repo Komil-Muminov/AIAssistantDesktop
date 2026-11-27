@@ -9,6 +9,7 @@ import { Onboarding } from "@/features/onboarding";
 import { SettingsPanel } from "@/features/settings-panel";
 import { PrefKeys } from "@/shared/config";
 import { usePref } from "@/shared/hooks";
+import { subscribeSpeechLevel } from "@/shared/lib/voice";
 import { If, RobotCompanion, Tooltip, type TRobotState } from "@/shared/ui";
 import { useChat, useEscapeToHide, useSettings, useVoice, useWakeWord } from "./lib";
 
@@ -19,10 +20,21 @@ export const Assistant = () => {
   const [webSearch, setWebSearch] = usePref(PrefKeys.webSearch, false);
   const [jarvisStyle, setJarvisStyle] = usePref(PrefKeys.jarvisStyle, true);
   const [showChat, setShowChat] = useState(false);
+  const [ttsSpeaking, setTtsSpeaking] = useState(false);
+  const [ttsLevel, setTtsLevel] = useState(0);
   const chat = useChat(voiceReplies, webSearch);
   const voice = useVoice(chat.busy, chat.sendAudio, chat.notify);
   const wake = useWakeWord(voice.listenOnce, voice.recording || chat.busy || !s.settings.hasKey);
   useEscapeToHide(s.open, s.close, voice.cancel);
+
+  useEffect(
+    () =>
+      subscribeSpeechLevel((speaking, level) => {
+        setTtsSpeaking(speaking);
+        setTtsLevel(level);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;
@@ -32,7 +44,14 @@ export const Assistant = () => {
     void w.setAlwaysOnTop(!isScreensaver && pinned).catch(() => {});
   }, [pinned, showChat, s.settings.hasKey]);
 
-  const robotState: TRobotState = voice.recording ? "listening" : chat.busy ? "thinking" : "idle";
+  const robotState: TRobotState = voice.recording
+    ? "listening"
+    : chat.busy
+      ? "thinking"
+      : ttsSpeaking
+        ? "speaking"
+        : "idle";
+  const activeLevel = voice.recording ? voice.micLevel : ttsSpeaking ? ttsLevel : 0;
   const lastUser = [...chat.messages].reverse().find((m) => m.kind === "user");
   const lastBot = [...chat.messages].reverse().find((m) => m.kind === "bot" || m.kind === "error");
 
@@ -62,7 +81,7 @@ export const Assistant = () => {
         <RobotCompanion
           fullscreen
           state={robotState}
-          micLevel={voice.micLevel}
+          micLevel={activeLevel}
           onClick={chat.busy ? chat.stop : voice.toggleMic}
         />
 

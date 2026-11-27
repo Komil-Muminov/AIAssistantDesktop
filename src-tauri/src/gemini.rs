@@ -266,17 +266,99 @@ pub async fn gemini_stream(app: AppHandle, body: Value, on_chunk: Channel<Value>
     Ok(())
 }
 
+#[derive(serde::Serialize)]
+pub struct TtsAudio {
+    pub mime: String,
+    pub bytes: Vec<u8>,
+}
+
+fn wrap_pcm_wav(pcm: &[u8], sample_rate: u32) -> Vec<u8> {
+    let data_len = pcm.len() as u32;
+    let byte_rate = sample_rate * 2;
+    let mut wav = Vec::with_capacity(44 + pcm.len());
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + data_len).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    wav.extend_from_slice(&1u16.to_le_bytes()); // mono
+    wav.extend_from_slice(&sample_rate.to_le_bytes());
+    wav.extend_from_slice(&byte_rate.to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes()); // block align
+    wav.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_len.to_le_bytes());
+    wav.extend_from_slice(pcm);
+    wav
+}
+
+async fn gemini_tts(client: &reqwest::Client, key: &str, text: &str) -> Result<TtsAudio, String> {
+    use base64::Engine;
+    let body = json!({
+        "contents": [{ "parts": [{ "text": text }] }],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {
+                "voiceConfig": {
+                    "prebuiltVoiceConfig": { "voiceName": "Charon" }
+                }
+            }
+        }
+    });
+    let resp = client
+        .post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent")
+        .header("x-goog-api-key", key)
+        .json(&body)
+        .timeout(std::time::Duration::from_secs(20))
+        .send()
+        .await
+        .map_err(|e| format!("Gemini TTS error: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("Gemini TTS HTTP {}", resp.status()));
+    }
+    let val: Value = resp.json().await.map_err(|e| format!("Gemini TTS json: {e}"))?;
+    let inline = &val["candidates"][0]["content"]["parts"][0]["inlineData"];
+    let b64 = inline["data"].as_str().ok_or("No audio data in Gemini TTS")?;
+    let mime = inline["mimeType"].as_str().unwrap_or("audio/L16;rate=24000");
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(b64)
+        .map_err(|e| format!("Base64 error: {e}"))?;
+    if mime.contains("L16") || mime.contains("pcm") {
+        let rate = mime
+            .split("rate=")
+            .nth(1)
+            .and_then(|s| s.split(';').next())
+            .and_then(|s| s.trim().parse::<u32>().ok())
+            .unwrap_or(24000);
+        return Ok(TtsAudio {
+            mime: "audio/wav".into(),
+            bytes: wrap_pcm_wav(&raw, rate),
+        });
+    }
+    Ok(TtsAudio {
+        mime: mime.to_string(),
+        bytes: raw,
+    })
+}
+
 #[tauri::command]
-pub async fn tts_speak(app: AppHandle, text: String, lang: String) -> Result<Vec<u8>, String> {
+pub async fn tts_speak(app: AppHandle, text: String, lang: String) -> Result<TtsAudio, String> {
     let s = settings::load(&app);
     let client = client_for(&s.proxy)?;
+    let trimmed = text.trim();
+    if let Some(key) = s.effective_key() {
+        if let Ok(audio) = gemini_tts(&client, &key, trimmed).await {
+            return Ok(audio);
+        }
+    }
+    let short: String = trimmed.chars().take(180).collect();
     let url = reqwest::Url::parse_with_params(
         "https://translate.google.com/translate_tts",
         &[
             ("ie", "UTF-8"),
             ("client", "tw-ob"),
             ("tl", lang.trim()),
-            ("q", text.trim()),
+            ("q", short.as_str()),
         ],
     )
     .map_err(|e| format!("TTS url error: {e}"))?;
@@ -291,5 +373,8 @@ pub async fn tts_speak(app: AppHandle, text: String, lang: String) -> Result<Vec
         return Err(format!("TTS HTTP {}", resp.status()));
     }
     let bytes = resp.bytes().await.map_err(|e| format!("TTS read error: {e}"))?;
-    Ok(bytes.to_vec())
+    Ok(TtsAudio {
+        mime: "audio/mpeg".into(),
+        bytes: bytes.to_vec(),
+    })
 }

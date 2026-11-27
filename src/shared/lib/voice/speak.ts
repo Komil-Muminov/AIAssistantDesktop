@@ -59,45 +59,91 @@ const splitSentences = (text: string, maxLen = 170): string[] => {
 
 let activeAudio: HTMLAudioElement | null = null;
 let speakSeq = 0;
+let levelListener: ((speaking: boolean, level: number) => void) | null = null;
+let ttsRaf = 0;
+
+export const subscribeSpeechLevel = (cb: (speaking: boolean, level: number) => void) => {
+  levelListener = cb;
+  return () => {
+    if (levelListener === cb) levelListener = null;
+  };
+};
+
+const emitSpeech = (speaking: boolean, level: number) => {
+  levelListener?.(speaking, level);
+};
 
 export const stopSpeaking = () => {
   speakSeq++;
+  cancelAnimationFrame(ttsRaf);
   window.speechSynthesis?.cancel();
   if (activeAudio) {
     activeAudio.pause();
     activeAudio = null;
   }
+  emitSpeech(false, 0);
 };
 
-const playOnlineTts = async (chunks: string[], rate: number, seq: number) => {
+const playOnlineTts = async (text: string, rate: number, seq: number) => {
   if (!("__TAURI_INTERNALS__" in window)) return;
-  for (const chunk of chunks) {
-    if (seq !== speakSeq) return;
-    try {
-      const bytes = await invoke<number[]>(TauriCommands.ttsSpeak, {
-        text: chunk,
-        lang: SPEECH_LANG.slice(0, 2),
-      });
-      if (seq !== speakSeq || !bytes?.length) return;
-      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "audio/mpeg" }));
-      await new Promise<void>((resolve) => {
-        const audio = new Audio(url);
-        audio.playbackRate = rate;
-        activeAudio = audio;
-        const done = () => {
-          if (activeAudio === audio) activeAudio = null;
-          URL.revokeObjectURL(url);
-          resolve();
+  try {
+    const res = await invoke<ITtsAudio>(TauriCommands.ttsSpeak, {
+      text: text.slice(0, 1200),
+      lang: SPEECH_LANG.slice(0, 2),
+    });
+    if (seq !== speakSeq || !res?.bytes?.length) return;
+    const url = URL.createObjectURL(new Blob([new Uint8Array(res.bytes)], { type: res.mime || "audio/wav" }));
+    await new Promise<void>((resolve) => {
+      const audio = new Audio(url);
+      audio.playbackRate = rate;
+      activeAudio = audio;
+
+      let audioCtx: AudioContext | null = null;
+      try {
+        audioCtx = new AudioContext();
+        const src = audioCtx.createMediaElementSource(audio);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        src.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        const bins = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          if (seq !== speakSeq || audio.paused || audio.ended) return;
+          analyser.getByteFrequencyData(bins);
+          let sum = 0;
+          for (let i = 0; i < bins.length; i++) sum += bins[i];
+          emitSpeech(true, Math.min(1, (sum / (bins.length * 255)) * 2.4));
+          ttsRaf = requestAnimationFrame(tick);
         };
-        audio.onended = done;
-        audio.onerror = done;
-        audio.play().catch(done);
-      });
-    } catch {
-      return;
-    }
+        audio.onplay = () => {
+          void audioCtx?.resume();
+          ttsRaf = requestAnimationFrame(tick);
+        };
+      } catch {
+        emitSpeech(true, 0.4);
+      }
+
+      const done = () => {
+        cancelAnimationFrame(ttsRaf);
+        if (activeAudio === audio) activeAudio = null;
+        void audioCtx?.close().catch(() => {});
+        URL.revokeObjectURL(url);
+        emitSpeech(false, 0);
+        resolve();
+      };
+      audio.onended = done;
+      audio.onerror = done;
+      audio.play().catch(done);
+    });
+  } catch {
+    emitSpeech(false, 0);
   }
 };
+
+interface ITtsAudio {
+  mime: string;
+  bytes: number[];
+}
 
 export const speak = (text: string) => {
   const cleaned = cleanForSpeech(text);
@@ -106,10 +152,9 @@ export const speak = (text: string) => {
   const seq = speakSeq;
   const rate = readRate();
   const voice = pickVoice();
-  const chunks = splitSentences(cleaned);
 
   if (voice && window.speechSynthesis) {
-    for (const chunk of chunks) {
+    for (const chunk of splitSentences(cleaned)) {
       const utterance = new SpeechSynthesisUtterance(chunk);
       utterance.lang = SPEECH_LANG;
       utterance.rate = rate;
@@ -119,7 +164,7 @@ export const speak = (text: string) => {
     return;
   }
 
-  void playOnlineTts(chunks, rate, seq);
+  void playOnlineTts(cleaned, rate, seq);
 };
 
 export const playWakeChime = () => {
