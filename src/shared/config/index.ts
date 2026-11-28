@@ -35,7 +35,26 @@ export const PrefKeys = {
   micDevice: "phenomen.micDevice",
   theme: "phenomen.theme",
   jarvisStyle: "phenomen.jarvisStyle",
+  ttsEngine: "phenomen.ttsEngine",
+  geminiVoice: "phenomen.geminiVoice",
 } as const;
+
+export const TtsEngines = { gemini: "gemini", system: "system" } as const;
+export type TTtsEngine = (typeof TtsEngines)[keyof typeof TtsEngines];
+export const TTS_MAX_CHARS = 1200;
+export const DEFAULT_GEMINI_VOICE = "Charon";
+export const GEMINI_VOICES = [
+  { value: "Charon", label: "Charon — спокойный, мужской" },
+  { value: "Orus", label: "Orus — твёрдый, мужской" },
+  { value: "Fenrir", label: "Fenrir — живой, мужской" },
+  { value: "Puck", label: "Puck — бодрый, мужской" },
+  { value: "Iapetus", label: "Iapetus — чёткий, мужской" },
+  { value: "Algenib", label: "Algenib — с хрипотцой, мужской" },
+  { value: "Kore", label: "Kore — уверенный, женский" },
+  { value: "Aoede", label: "Aoede — лёгкий, женский" },
+  { value: "Leda", label: "Leda — молодой, женский" },
+  { value: "Zephyr", label: "Zephyr — яркий, женский" },
+] as const;
 
 export const AGENT_MAX_STEPS = 10;
 export const AGENT_STEP_DELAY_MS = 1200;

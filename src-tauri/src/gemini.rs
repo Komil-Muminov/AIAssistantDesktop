@@ -292,7 +292,7 @@ fn wrap_pcm_wav(pcm: &[u8], sample_rate: u32) -> Vec<u8> {
     wav
 }
 
-async fn gemini_tts(client: &reqwest::Client, key: &str, text: &str) -> Result<TtsAudio, String> {
+async fn gemini_tts(client: &reqwest::Client, key: &str, text: &str, voice: &str) -> Result<TtsAudio, String> {
     use base64::Engine;
     let body = json!({
         "contents": [{ "parts": [{ "text": text }] }],
@@ -300,7 +300,7 @@ async fn gemini_tts(client: &reqwest::Client, key: &str, text: &str) -> Result<T
             "responseModalities": ["AUDIO"],
             "speechConfig": {
                 "voiceConfig": {
-                    "prebuiltVoiceConfig": { "voiceName": "Charon" }
+                    "prebuiltVoiceConfig": { "voiceName": voice }
                 }
             }
         }
@@ -342,12 +342,21 @@ async fn gemini_tts(client: &reqwest::Client, key: &str, text: &str) -> Result<T
 }
 
 #[tauri::command]
-pub async fn tts_speak(app: AppHandle, text: String, lang: String) -> Result<TtsAudio, String> {
+pub async fn tts_speak(
+    app: AppHandle,
+    text: String,
+    lang: String,
+    voice: Option<String>,
+) -> Result<TtsAudio, String> {
     let s = settings::load(&app);
     let client = client_for(&s.proxy)?;
     let trimmed = text.trim();
+    if let Some(name) = voice.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        let key = s.effective_key().ok_or("Нет API-ключа")?;
+        return gemini_tts(&client, &key, trimmed, name).await;
+    }
     if let Some(key) = s.effective_key() {
-        if let Ok(audio) = gemini_tts(&client, &key, trimmed).await {
+        if let Ok(audio) = gemini_tts(&client, &key, trimmed, "Charon").await {
             return Ok(audio);
         }
     }

@@ -87,7 +87,7 @@ export const Assistant = () => {
 
         {/* Top bar: subtle controls */}
         <div className="pointer-events-none absolute top-4 right-5 left-5 z-10 flex items-center justify-end">
-          <div className="pointer-events-auto flex items-center gap-1 opacity-60 transition-opacity hover:opacity-100">
+          <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 backdrop-blur-md">
             <Tooltip title={wake.enabled ? "Просыпание «Феномен»: вкл" : "Включить просыпание «Феномен»"}>
               <Button
                 type={wake.enabled ? "primary" : "text"}
@@ -97,7 +97,9 @@ export const Assistant = () => {
               />
             </Tooltip>
             <Tooltip title="Открыть чат">
-              <Button type="text" size="small" icon={<MessageOutlined />} onClick={() => setShowChat(true)} />
+              <Button type="primary" size="small" icon={<MessageOutlined />} onClick={() => setShowChat(true)}>
+                Чат
+              </Button>
             </Tooltip>
             <Tooltip title="Настройки">
               <Button
@@ -118,10 +120,10 @@ export const Assistant = () => {
           <span
             className={`text-sm font-semibold tracking-[0.42em] pl-[0.42em] uppercase transition-all duration-500 ${
               voice.recording
-                ? "scale-110 text-amber-200 drop-shadow-[0_0_20px_rgba(255,190,60,0.85)]"
+                ? "scale-110 text-white drop-shadow-[0_0_12px_rgba(0,0,0,0.9)]"
                 : chat.busy
-                  ? "animate-pulse text-amber-100 drop-shadow-[0_0_18px_rgba(255,140,20,0.85)]"
-                  : "text-amber-100/90 drop-shadow-[0_0_14px_rgba(255,140,20,0.65)]"
+                  ? "animate-pulse text-white drop-shadow-[0_0_12px_rgba(0,0,0,0.9)]"
+                  : "text-white drop-shadow-[0_0_10px_rgba(0,0,0,0.85)]"
             }`}
           >
             PHENOMEN
@@ -130,7 +132,7 @@ export const Assistant = () => {
 
         {/* Center status */}
         <div className="pointer-events-none relative z-10 mt-[46vh] flex flex-col items-center gap-2 px-6 text-center">
-          <span className="text-[11px] font-medium tracking-[0.22em] uppercase text-muted">
+          <span className="rounded-full bg-black/40 px-3 py-1 text-[11px] font-medium tracking-[0.22em] uppercase text-white backdrop-blur-md">
             {voice.recording
               ? "Слушаю…"
               : chat.status

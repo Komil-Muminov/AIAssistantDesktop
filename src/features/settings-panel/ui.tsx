@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Button, Input, Segmented, Select, Slider, Switch } from "antd";
-import { SoundOutlined } from "@ant-design/icons";
+import { Button, Input, Segmented, Select, Switch } from "antd";
 import { getAutostart, setAutostart } from "@/shared/api";
 import { DEFAULT_MODEL, MODEL_PRESETS, PrefKeys } from "@/shared/config";
-import { listMics, listVoices, speak } from "@/shared/lib/voice";
+import { listMics } from "@/shared/lib/voice";
 import { If } from "@/shared/ui";
+import { VoicePicker } from "./ui/VoicePicker";
 
 interface IProps {
   hasKey: boolean;
@@ -41,9 +41,6 @@ export const SettingsPanel = ({
   const [modelValue, setModelValue] = useState(model);
   const [proxyValue, setProxyValue] = useState(proxy);
   const [autostart, setAutostartState] = useState(false);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => listVoices());
-  const [ttsVoice, setTtsVoice] = useState(() => localStorage.getItem(PrefKeys.ttsVoice) ?? "");
-  const [ttsRate, setTtsRate] = useState(() => Number(localStorage.getItem(PrefKeys.ttsRate) ?? "1") || 1);
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
   const [micDevice, setMicDevice] = useState(() => localStorage.getItem(PrefKeys.micDevice) ?? "");
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem(PrefKeys.theme) ?? "dark");
@@ -54,11 +51,6 @@ export const SettingsPanel = ({
     getAutostart()
       .then(setAutostartState)
       .catch(() => {});
-  }, []);
-  useEffect(() => {
-    const sync = () => setVoices(listVoices());
-    window.speechSynthesis?.addEventListener?.("voiceschanged", sync);
-    return () => window.speechSynthesis?.removeEventListener?.("voiceschanged", sync);
   }, []);
   useEffect(() => {
     const syncMics = () => void listMics().then(setMics);
@@ -127,42 +119,7 @@ export const SettingsPanel = ({
         Отвечать голосом
         <Switch size="small" checked={voiceReplies} onChange={onToggleVoice} />
       </label>
-      <If condition={voices.length > 0}>
-        <div className="flex flex-col gap-1.5 text-xs text-muted">
-          <div className="flex items-center gap-1.5">
-            <Select
-              size="small"
-              className="flex-1"
-              value={ttsVoice || voices[0]?.voiceURI}
-              options={voices.map((v) => ({ value: v.voiceURI, label: `${v.name} (${v.lang})` }))}
-              onChange={(val) => {
-                setTtsVoice(val);
-                localStorage.setItem(PrefKeys.ttsVoice, val);
-              }}
-            />
-            <Button
-              size="small"
-              icon={<SoundOutlined />}
-              onClick={() => speak("Привет! Я Феномен, готов помочь.")}
-              title="Проверить голос"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <span>Скорость: {ttsRate.toFixed(1)}×</span>
-            <Slider
-              className="flex-1 !my-0"
-              min={0.7}
-              max={1.5}
-              step={0.1}
-              value={ttsRate}
-              onChange={(val) => {
-                setTtsRate(val);
-                localStorage.setItem(PrefKeys.ttsRate, String(val));
-              }}
-            />
-          </div>
-        </div>
-      </If>
+      <VoicePicker />
       <label className="flex items-center justify-between text-sm">
         Слушать слово «Феномен»
         <Switch size="small" checked={wakeWord} onChange={onToggleWake} />
