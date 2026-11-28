@@ -135,7 +135,35 @@ fn emit_events(buffer: &mut String, channel: &Channel<Value>) {
     }
 }
 
-const FALLBACK_MODEL: &str = "gemini-flash-latest";
+const PRIMARY_MODEL: &str = "gemini-flash-latest";
+const LITE_MODEL: &str = "gemini-flash-lite-latest";
+
+fn fallback_for(model: &str) -> &'static str {
+    if model == LITE_MODEL { PRIMARY_MODEL } else { LITE_MODEL }
+}
+
+const FIRST_REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(12);
+const NEXT_REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
+const SLOW_MSG: &str = "Gemini слишком долго не отвечает. Попробуй ещё раз через минуту.";
+const BUSY_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(300);
+static BUSY_MODEL: std::sync::Mutex<Option<(String, std::time::Instant)>> = std::sync::Mutex::new(None);
+
+fn is_busy(model: &str) -> bool {
+    BUSY_MODEL
+        .lock()
+        .map(|g| matches!(&*g, Some((m, until)) if m == model && std::time::Instant::now() < *until))
+        .unwrap_or(false)
+}
+
+fn set_busy(model: &str, busy: bool) {
+    if let Ok(mut g) = BUSY_MODEL.lock() {
+        if busy {
+            *g = Some((model.to_string(), std::time::Instant::now() + BUSY_COOLDOWN));
+        } else if matches!(&*g, Some((m, _)) if m == model) {
+            *g = None;
+        }
+    }
+}
 const RETRY_DELAYS_MS: [u64; 3] = [800, 2000, 4000];
 const NET_RETRY_DELAYS_MS: [u64; 2] = [500, 1500];
 const BUSY_STATUSES: [u16; 2] = [500, 503];
@@ -172,19 +200,30 @@ async fn send_with_retry(
     on_chunk: &Channel<Value>,
     epoch: u64,
 ) -> Result<reqwest::Response, String> {
-    let models = [model, FALLBACK_MODEL];
+    let fallback = fallback_for(model);
+    let models = if is_busy(model) { [fallback, model] } else { [model, fallback] };
     let mut last_error = String::new();
     let mut waited_rate_limit = false;
 
-    for (i, current) in models.iter().enumerate().filter(|(i, m)| *i == 0 || **m != model) {
+    for (i, current) in models.iter().enumerate() {
         if i > 0 {
             let _ = on_chunk.send(json!({ "status": format!("Переключаюсь на {current}…") }));
         }
-        let delays = if i == 0 { &RETRY_DELAYS_MS[..] } else { &RETRY_DELAYS_MS[..1] };
+        let delays = if i == 0 { &RETRY_DELAYS_MS[..1] } else { &RETRY_DELAYS_MS[..2] };
         let mut idx = 0;
         let mut net_idx = 0;
         loop {
-            let resp = match race_cancel(send_once(client, key, current, body), epoch).await? {
+            let wait = if i == 0 { FIRST_REPLY_TIMEOUT } else { NEXT_REPLY_TIMEOUT };
+            let sent = race_cancel(tokio::time::timeout(wait, send_once(client, key, current, body)), epoch).await?;
+            let Ok(sent) = sent else {
+                if i == 0 {
+                    set_busy(current, true);
+                    last_error = SLOW_MSG.into();
+                    break;
+                }
+                return Err(SLOW_MSG.into());
+            };
+            let resp = match sent {
                 Ok(r) => r,
                 Err(err) => {
                     if net_idx < NET_RETRY_DELAYS_MS.len() {
@@ -197,11 +236,17 @@ async fn send_with_retry(
                         net_idx += 1;
                         continue;
                     }
+                    if i == 0 {
+                        set_busy(current, true);
+                        last_error = err;
+                        break;
+                    }
                     return Err(err);
                 }
             };
             let status = resp.status();
             if status.is_success() {
+                set_busy(current, false);
                 let _ = on_chunk.send(json!({ "model": current }));
                 return Ok(resp);
             }
@@ -211,7 +256,7 @@ async fn send_with_retry(
             last_error = error_text(status, &text, current, retry_secs);
 
             if status.as_u16() == 429 {
-                let has_fallback = i == 0 && FALLBACK_MODEL != model;
+                let has_fallback = i == 0;
                 if let Some(secs) = retry_secs {
                     if !waited_rate_limit && (!has_fallback || secs <= 5) && secs <= MAX_RATE_LIMIT_WAIT_SECS {
                         waited_rate_limit = true;
@@ -225,6 +270,7 @@ async fn send_with_retry(
                     }
                 }
                 if has_fallback {
+                    set_busy(current, true);
                     break;
                 }
                 return Err(last_error);
@@ -238,6 +284,7 @@ async fn send_with_retry(
                 race_cancel(tokio::time::sleep(std::time::Duration::from_millis(delays[idx])), epoch).await?;
                 idx += 1;
             } else {
+                set_busy(current, true);
                 break;
             }
         }
