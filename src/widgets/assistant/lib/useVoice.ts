@@ -7,6 +7,7 @@ export const useVoice = (
   busy: boolean,
   onAudio: (wavBase64: string) => void,
   notify: (kind: TMessageKind, text: string) => void,
+  onSilence?: () => void,
 ) => {
   const recorder = useRef<IRecorder | null>(null);
   const [recording, setRecording] = useState(false);
@@ -19,7 +20,8 @@ export const useVoice = (
     setMicLevel(0);
     const wav = rec?.stop();
     if (wav) onAudio(wav);
-  }, [onAudio]);
+    else onSilence?.();
+  }, [onAudio, onSilence]);
 
   const start = useCallback(
     async (autoStopOnSilence: boolean) => {
@@ -39,6 +41,10 @@ export const useVoice = (
 
   const toggleMic = useCallback(() => (recording ? finish() : start(true)), [recording, finish, start]);
 
+  const finishIfRecording = useCallback(() => {
+    if (recorder.current) finish();
+  }, [finish]);
+
   const cancel = useCallback(() => {
     recorder.current?.cancel();
     recorder.current = null;
@@ -46,5 +52,5 @@ export const useVoice = (
     setMicLevel(0);
   }, []);
 
-  return { recording, micLevel, toggleMic, listenOnce: start, cancel };
+  return { recording, micLevel, toggleMic, listenOnce: start, finish: finishIfRecording, cancel };
 };

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { SPEECH_LANG, TauriCommands, TTS_MAX_CHARS } from "@/shared/config";
-import { currentSpeechSeq, emitSpeech } from "./speechState";
+import { currentSpeechSeq, emitCaption, emitSpeech } from "./speechState";
 
 interface ITtsAudio {
   mime: string;
@@ -44,17 +44,33 @@ const trackLevel = (audio: HTMLAudioElement, seq: number) => {
   }
 };
 
-const playBlob = (url: string, rate: number, seq: number) =>
+const followCaptions = (audio: HTMLAudioElement, captions: string[], seq: number) => {
+  const total = captions.reduce((sum, c) => sum + c.length, 0) || 1;
+  let shown = -1;
+  audio.ontimeupdate = () => {
+    if (!isActual(seq) || !audio.duration) return;
+    let pos = (audio.currentTime / audio.duration) * total;
+    const idx = captions.findIndex((c) => (pos -= c.length) < 0);
+    const next = idx < 0 ? captions.length - 1 : idx;
+    if (next === shown) return;
+    shown = next;
+    emitCaption(captions[next] ?? "");
+  };
+};
+
+const playBlob = (url: string, rate: number, seq: number, captions: string[]) =>
   new Promise<void>((resolve) => {
     const audio = new Audio(url);
     audio.playbackRate = rate;
     activeAudio = audio;
     const release = trackLevel(audio, seq);
+    followCaptions(audio, captions, seq);
     const done = () => {
       cancelAnimationFrame(raf);
       if (activeAudio === audio) activeAudio = null;
       release();
       URL.revokeObjectURL(url);
+      if (isActual(seq)) emitCaption("");
       emitSpeech(false, 0);
       resolve();
     };
@@ -63,7 +79,13 @@ const playBlob = (url: string, rate: number, seq: number) =>
     audio.play().catch(done);
   });
 
-export const playOnlineTts = async (text: string, rate: number, seq: number, voice?: string) => {
+export const playOnlineTts = async (
+  text: string,
+  rate: number,
+  seq: number,
+  voice?: string,
+  captions: string[] = [text],
+) => {
   if (!("__TAURI_INTERNALS__" in window)) return false;
   try {
     const res = await invoke<ITtsAudio>(TauriCommands.ttsSpeak, {
@@ -74,7 +96,7 @@ export const playOnlineTts = async (text: string, rate: number, seq: number, voi
     if (!isActual(seq)) return true;
     if (!res?.bytes?.length) return false;
     const url = URL.createObjectURL(new Blob([new Uint8Array(res.bytes)], { type: res?.mime || "audio/wav" }));
-    await playBlob(url, rate, seq);
+    await playBlob(url, rate, seq, captions);
     return true;
   } catch {
     emitSpeech(false, 0);

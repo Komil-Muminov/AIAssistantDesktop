@@ -1,6 +1,6 @@
 import { memo, useState, type ReactNode } from "react";
 import { Button } from "antd";
-import { CheckOutlined, CopyOutlined, SoundOutlined } from "@ant-design/icons";
+import { CheckOutlined, CopyOutlined, RedoOutlined, SoundOutlined } from "@ant-design/icons";
 import Markdown from "react-markdown";
 import type { IMessage } from "@/entities/message";
 import { speak } from "@/shared/lib/voice";
@@ -10,6 +10,7 @@ import { BUBBLE_CLASS } from "../model";
 interface IProps {
   message: IMessage;
   onAnswer: (id: number, ok: boolean) => void;
+  onRetry: (id: number) => void;
 }
 
 const CopyBtn = ({ text, title = "Копировать" }: { text: string; title?: string }) => {
@@ -40,7 +41,7 @@ const extractText = (node: ReactNode): string => {
   return "";
 };
 
-const MessageItemBase = ({ message, onAnswer }: IProps) => (
+const MessageItemBase = ({ message, onAnswer, onRetry }: IProps) => (
   <div className={`flex items-start gap-2 ${message.kind === "user" ? "justify-end" : ""}`}>
     <If condition={message.kind === "bot"}>
       <img
@@ -86,6 +87,13 @@ const MessageItemBase = ({ message, onAnswer }: IProps) => (
           <Button onClick={() => onAnswer(message.id, false)}>Нет</Button>
           <Button type="primary" onClick={() => onAnswer(message.id, true)}>
             Да
+          </Button>
+        </div>
+      </If>
+      <If condition={message.kind === "error" && !!message.retryable}>
+        <div className="mt-2 flex justify-end">
+          <Button size="small" icon={<RedoOutlined />} onClick={() => onRetry(message.id)}>
+            Повторить
           </Button>
         </div>
       </If>

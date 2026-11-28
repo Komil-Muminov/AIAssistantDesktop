@@ -1,6 +1,9 @@
+mod batch;
 mod document;
+mod folder;
 mod memory;
 mod modify;
+mod napominalka;
 mod open;
 mod paths;
 mod remind;
@@ -9,6 +12,7 @@ mod search;
 mod shell;
 mod system;
 mod web;
+mod windows;
 
 use serde_json::{json, Value};
 use tauri::AppHandle;
@@ -26,8 +30,15 @@ pub fn system_info(app: AppHandle) -> Value {
 
 #[tauri::command]
 pub async fn run_tool(app: AppHandle, name: String, args: Value) -> Result<Value, String> {
-    if name == "fetch_url" {
-        return web::fetch_url(&app, &args).await;
+    match name.as_str() {
+        "fetch_url" => return web::fetch_url(&app, &args).await,
+        "gmail_search" => return crate::google::gmail::search(&app, &args).await,
+        "gmail_read" => return crate::google::gmail::read(&app, &args).await,
+        "gmail_draft" => return crate::google::gmail::compose(&app, &args, false).await,
+        "gmail_send" => return crate::google::gmail::compose(&app, &args, true).await,
+        "calendar_events" => return crate::google::calendar::events(&app, &args).await,
+        "calendar_create" => return crate::google::calendar::create(&app, &args).await,
+        _ => {}
     }
     tauri::async_runtime::spawn_blocking(move || dispatch(&app, &name, &args))
         .await
@@ -57,6 +68,11 @@ fn dispatch(app: &AppHandle, name: &str, args: &Value) -> ToolResult {
         "delete_to_trash" => modify::delete_to_trash(app, args),
         "write_text_file" => modify::write_text_file(app, args),
         "run_command" => shell::run_command(args),
+        "napominalka" => napominalka::napominalka(args),
+        "window_control" => windows::window_control(args),
+        "read_folder" => folder::read_folder(app, args),
+        "batch_rename" => batch::batch_rename(app, args),
+        "process_images" => batch::process_images(app, args),
         other => Err(format!("неизвестное действие «{other}»")),
     }
 }

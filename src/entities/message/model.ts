@@ -6,4 +6,5 @@ export interface IMessage {
   text: string;
   answered?: boolean;
   approved?: boolean;
+  retryable?: boolean;
 }

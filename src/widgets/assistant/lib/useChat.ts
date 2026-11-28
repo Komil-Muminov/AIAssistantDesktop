@@ -5,7 +5,8 @@ import type { IMessage, TMessageKind } from "@/entities/message";
 import { cancelGemini } from "@/shared/api";
 import { AgentTexts, REMINDER_EVENT, TOOL_LABELS } from "@/shared/config";
 import { Agent, type IUsageInfo, type TPart } from "@/shared/lib/agent";
-import { speak, stopSpeaking } from "@/shared/lib/voice";
+import { playWakeChime, speak, stopSpeaking } from "@/shared/lib/voice";
+import { humanizeError, isOffline, waitOnline } from "./chatErrors";
 import {
   deriveTitle,
   exportChatMarkdown,
@@ -39,6 +40,7 @@ export const useChat = (voiceReplies: boolean, webSearch: boolean) => {
   const activeIdRef = useRef(makeChatId());
   const busyRef = useRef(false);
   const queueRef = useRef<IQueuedTask[]>([]);
+  const failedRef = useRef<{ id: number; task: IQueuedTask } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [messages, setMessagesState] = useState<IMessage[]>([]);
   const [chats, setChats] = useState<IChatSummary[]>([]);
@@ -108,6 +110,8 @@ export const useChat = (voiceReplies: boolean, webSearch: boolean) => {
     const offFocus = getCurrentWindow().onFocusChanged(({ payload }) => payload && setFocusSignal((n) => n + 1));
     const offReminder = listen<string>(REMINDER_EVENT, ({ payload }) => {
       push("bot", `⏰ ${payload}`);
+      playWakeChime();
+      speak(`Напоминаю: ${payload}`);
       persist();
     });
     return () => {
@@ -122,9 +126,11 @@ export const useChat = (voiceReplies: boolean, webSearch: boolean) => {
       abortRef.current = controller;
       setStatus("");
       const userMsgId = push("user", task.label);
+      if (isOffline()) push("tool", AgentTexts.waitingOnline);
       const streamed = new Map<number, { id: number; text: string }>();
       let lastStreamed = "";
       try {
+        await waitOnline(controller.signal);
         const answer = await agent.current.send(
           task.parts,
           {
@@ -170,15 +176,21 @@ export const useChat = (voiceReplies: boolean, webSearch: boolean) => {
         if (finalText !== lastStreamed) push("bot", finalText);
         if (voiceReplies || task.spoken) speak(finalText);
       } catch (e) {
-        const msg = String(e).replace(/^Error:\s*/, "");
-        push(msg === AgentTexts.cancelled ? "tool" : "error", msg === AgentTexts.cancelled ? `⏹ ${msg}` : `⚠ ${msg}`);
+        const msg = humanizeError(String(e));
+        if (msg === AgentTexts.cancelled) {
+          push("tool", `⏹ ${msg}`);
+        } else {
+          const id = push("error", `⚠ ${msg}`);
+          failedRef.current = { id, task };
+          setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, retryable: true } : m)));
+        }
       } finally {
         abortRef.current = null;
         setStatus("");
         persist();
       }
     },
-    [push, setText, persist, voiceReplies, webSearch],
+    [push, setText, setMessages, persist, voiceReplies, webSearch],
   );
 
   const run = useCallback(
@@ -203,6 +215,17 @@ export const useChat = (voiceReplies: boolean, webSearch: boolean) => {
       }
     },
     [execute],
+  );
+
+  const retry = useCallback(
+    (id: number) => {
+      const failed = failedRef.current;
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, retryable: false } : m)));
+      if (failed?.id !== id) return;
+      failedRef.current = null;
+      void run(failed.task.parts, failed.task.label, failed.task.spoken);
+    },
+    [run, setMessages],
   );
 
   const stop = useCallback(() => {
@@ -349,6 +372,7 @@ export const useChat = (voiceReplies: boolean, webSearch: boolean) => {
     sendMessage,
     sendAudio,
     answer,
+    retry,
     notify,
     newChat,
     switchChat,

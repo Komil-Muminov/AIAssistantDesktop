@@ -58,7 +58,9 @@ fn set_brightness(value: u64) -> Result<(), String> {
 }
 
 pub fn system_control(args: &Value) -> ToolResult {
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_VOLUME_DOWN, VK_VOLUME_MUTE, VK_VOLUME_UP};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK, VK_MEDIA_STOP, VK_VOLUME_DOWN, VK_VOLUME_MUTE, VK_VOLUME_UP,
+    };
     let action = arg_str(args, "action")?;
     match action {
         "volume_set" => set_volume(percent(args)?),
@@ -70,6 +72,10 @@ pub fn system_control(args: &Value) -> ToolResult {
         "sleep" => hidden("rundll32.exe", &["powrprof.dll,SetSuspendState", "0,1,0"])?,
         "shutdown" => hidden("shutdown", &["/s", "/t", "5"])?,
         "restart" => hidden("shutdown", &["/r", "/t", "5"])?,
+        "media_play_pause" => press(VK_MEDIA_PLAY_PAUSE, 1),
+        "media_next" => press(VK_MEDIA_NEXT_TRACK, 1),
+        "media_prev" => press(VK_MEDIA_PREV_TRACK, 1),
+        "media_stop" => press(VK_MEDIA_STOP, 1),
         other => return Err(format!("неизвестное действие «{other}»")),
     }
     Ok(json!({ "done": action }))

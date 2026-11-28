@@ -1,4 +1,6 @@
+import { APP_TOOL_DECLARATIONS } from "./toolsApps";
 import { EXTRA_TOOL_DECLARATIONS } from "./toolsExtra";
+import { GOOGLE_TOOL_DECLARATIONS } from "./toolsGoogle";
 
 const str = (description: string) => ({ type: "STRING", description });
 
@@ -80,4 +82,6 @@ export const TOOL_DECLARATIONS = [
     parameters: obj({ path: str("Путь к файлу"), content: str("Содержимое") }, ["path", "content"]),
   },
   ...EXTRA_TOOL_DECLARATIONS,
+  ...APP_TOOL_DECLARATIONS,
+  ...GOOGLE_TOOL_DECLARATIONS,
 ];

@@ -10,6 +10,10 @@ const SYSTEM_ACTIONS = [
   "sleep",
   "shutdown",
   "restart",
+  "media_play_pause",
+  "media_next",
+  "media_prev",
+  "media_stop",
 ];
 
 export const EXTRA_TOOL_DECLARATIONS = [
@@ -32,14 +36,15 @@ export const EXTRA_TOOL_DECLARATIONS = [
   {
     name: "set_reminder",
     description:
-      "Ставит напоминание: через указанное число минут придёт уведомление Windows. Время «в 18:30» пересчитай в минуты от текущего момента.",
+      "Таймер, будильник или напоминание: в срок придёт уведомление Windows, звук и голос. «Через 10 минут» — in_minutes. «В 7:00», «в 18:30» (будильник) — передай at в формате ЧЧ:ММ, минуты посчитаются сами. Срок до 30 дней.",
     parameters: {
       type: "OBJECT",
       properties: {
         text: str("Текст напоминания"),
         in_minutes: { type: "NUMBER", description: "Через сколько минут напомнить" },
+        at: { type: "STRING", description: "Время ЧЧ:ММ (ближайшее такое время)" },
       },
-      required: ["text", "in_minutes"],
+      required: ["text"],
     },
   },
   { name: "list_reminders", description: "Показывает активные напоминания и сколько минут до каждого." },
@@ -51,7 +56,7 @@ export const EXTRA_TOOL_DECLARATIONS = [
   {
     name: "system_control",
     description:
-      "Управляет компьютером: громкость (volume_set 0–100, volume_up, volume_down, mute_toggle), яркость экрана ноутбука (brightness_set 0–100), блокировка (lock), сон (sleep), выключение (shutdown), перезагрузка (restart).",
+      "Управляет компьютером: громкость (volume_set 0–100, volume_up, volume_down, mute_toggle), яркость экрана ноутбука (brightness_set 0–100), блокировка (lock), сон (sleep), выключение (shutdown), перезагрузка (restart), музыка и видео (media_play_pause — пауза/продолжить, media_next, media_prev, media_stop).",
     parameters: {
       type: "OBJECT",
       properties: {

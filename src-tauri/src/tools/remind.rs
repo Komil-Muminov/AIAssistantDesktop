@@ -11,7 +11,7 @@ pub fn set_reminder(app: &AppHandle, args: &Value) -> ToolResult {
     let minutes = args
         .get("in_minutes")
         .and_then(Value::as_f64)
-        .ok_or("не передан параметр «in_minutes»")?;
+        .ok_or("передай in_minutes или at (ЧЧ:ММ)")?;
     let r = reminders::add(app, text, minutes)?;
     Ok(json!({ "scheduled": r["text"], "id": r["id"], "in_minutes": minutes }))
 }

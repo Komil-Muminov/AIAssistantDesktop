@@ -1,4 +1,6 @@
+mod dictate;
 mod gemini;
+mod google;
 mod reminders;
 mod store;
 mod wake;
@@ -41,17 +43,34 @@ pub fn run() {
         .setup(|app| {
             reminders::restore(app.handle());
             let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space);
+            let ptt = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyM);
+            let dictation = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyD);
             app.handle().plugin(
                 tauri_plugin_global_shortcut::Builder::new()
                     .with_handler(move |app, shortcut, event| {
                         if shortcut == &hotkey && event.state() == ShortcutState::Pressed {
                             toggle_window(app);
+                        } else if shortcut == &ptt {
+                            let down = event.state() == ShortcutState::Pressed;
+                            if down {
+                                show_window(app);
+                            }
+                            let _ = tauri::Emitter::emit(app, "push-to-talk", down);
+                        } else if shortcut == &dictation {
+                            let down = event.state() == ShortcutState::Pressed;
+                            let _ = tauri::Emitter::emit(app, "dictate", down);
                         }
                     })
                     .build(),
             )?;
             if let Err(e) = app.global_shortcut().register(hotkey) {
                 eprintln!("Не удалось занять Ctrl+Shift+Space: {e}");
+            }
+            if let Err(e) = app.global_shortcut().register(ptt) {
+                eprintln!("Не удалось занять Ctrl+Shift+M: {e}");
+            }
+            if let Err(e) = app.global_shortcut().register(dictation) {
+                eprintln!("Не удалось занять Ctrl+Shift+D: {e}");
             }
 
             let show = MenuItem::with_id(app, "show", "Показать Феномен", true, None::<&str>)?;
@@ -100,6 +119,11 @@ pub fn run() {
             wake::load_wake_model,
             tools::run_tool,
             tools::system_info,
+            dictate::transcribe_audio,
+            dictate::paste_text,
+            google::google_connect,
+            google::google_status,
+            google::google_disconnect,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

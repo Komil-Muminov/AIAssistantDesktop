@@ -1,5 +1,9 @@
 export { useChat } from "./useChat";
+export { useConversation } from "./useConversation";
+export { useDictation } from "./useDictation";
 export { useEscapeToHide } from "./useEscapeToHide";
 export { useSettings } from "./useSettings";
 export { useVoice } from "./useVoice";
 export { useWakeWord } from "./useWakeWord";
+export { modelLabel } from "./modelLabel";
+export { usePushToTalk } from "./usePushToTalk";

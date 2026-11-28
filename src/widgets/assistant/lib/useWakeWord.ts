@@ -5,15 +5,17 @@ import { usePref } from "@/shared/hooks";
 import { startWakeListener, type IWakeListener } from "@/shared/lib/voice";
 
 const showWindow = async () => {
-  if (!("__TAURI_INTERNALS__" in window)) return;
+  if (!("__TAURI_INTERNALS__" in window)) return false;
   const w = getCurrentWindow();
+  const wasHidden = !(await w.isVisible()) || (await w.isMinimized());
   await w.unminimize();
   await w.show();
   await w.setFocus();
+  return wasHidden;
 };
 
-export const useWakeWord = (onWake: (autoStop: boolean) => void, paused: boolean) => {
-  const [enabled, setEnabled] = usePref(PrefKeys.wakeWord, false);
+export const useWakeWord = (onWake: (wasHidden: boolean) => void, paused: boolean) => {
+  const [enabled, setEnabled] = usePref(PrefKeys.wakeWord, true);
   const [status, setStatus] = useState("");
   const listener = useRef<IWakeListener | null>(null);
   const onWakeRef = useRef(onWake);
@@ -24,7 +26,9 @@ export const useWakeWord = (onWake: (autoStop: boolean) => void, paused: boolean
     let cancelled = false;
     setStatus(AgentTexts.wakeLoading);
     startWakeListener(() => {
-      showWindow().finally(() => onWakeRef.current(true));
+      showWindow()
+        .catch(() => false)
+        .then((wasHidden) => onWakeRef.current(wasHidden));
     })
       .then((l) => {
         if (cancelled) return l.stop();

@@ -1,12 +1,11 @@
-export { listMics } from "./mic";
+export { listMics, openMic, type IMicStream } from "./mic";
 export { startRecording, type IRecorder } from "./recorder";
 export {
-  listVoices,
   playWakeChime,
   readGeminiVoice,
-  readTtsEngine,
   speak,
   stopSpeaking,
+  subscribeSpeechCaption,
   subscribeSpeechLevel,
 } from "./speak";
 export { startWakeListener, type IWakeListener } from "./wake";

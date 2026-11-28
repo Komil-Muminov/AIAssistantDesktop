@@ -73,3 +73,18 @@
 .robot-pop {
   animation: robot-pop 0.25s ease-out;
 }
+
+@keyframes caption-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.caption__line {
+  animation: caption-in 0.35s ease-out;
+}

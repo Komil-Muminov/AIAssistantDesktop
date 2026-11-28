@@ -9,10 +9,11 @@ interface IProps {
   messages: IMessage[];
   busy: boolean;
   onAnswer: (id: number, ok: boolean) => void;
+  onRetry: (id: number) => void;
   onPick: (text: string) => void;
 }
 
-export const ChatList = ({ messages, busy, onAnswer, onPick }: IProps) => {
+export const ChatList = ({ messages, busy, onAnswer, onRetry, onPick }: IProps) => {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export const ChatList = ({ messages, busy, onAnswer, onPick }: IProps) => {
         <EmptyState onPick={onPick} />
       </If>
       {messages.map((m) => (
-        <MessageItem key={m.id} message={m} onAnswer={onAnswer} />
+        <MessageItem key={m.id} message={m} onAnswer={onAnswer} onRetry={onRetry} />
       ))}
       <If condition={busy}>
         <div className="chat__typing">

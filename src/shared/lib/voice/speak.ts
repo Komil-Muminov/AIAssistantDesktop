@@ -1,8 +1,9 @@
-import { DEFAULT_GEMINI_VOICE, PrefKeys, SPEECH_LANG, TtsEngines } from "@/shared/config";
+import { DEFAULT_GEMINI_VOICE, PrefKeys, SPEECH_LANG, TTS_MAX_CHARS } from "@/shared/config";
 import { playOnlineTts, stopTtsAudio } from "./geminiTts";
-import { currentSpeechSeq, emitSpeech, nextSpeechSeq } from "./speechState";
+import { currentSpeechSeq, emitCaption, emitSpeech, nextSpeechSeq } from "./speechState";
+import { speakSystemChunks, stopSystemAnimation } from "./systemTts";
 
-export { subscribeSpeechLevel } from "./speechState";
+export { subscribeSpeechCaption, subscribeSpeechLevel } from "./speechState";
 
 const cleanForSpeech = (text: string) =>
   text
@@ -16,7 +17,7 @@ const cleanForSpeech = (text: string) =>
 const isNatural = (v: SpeechSynthesisVoice) => /natural|online/i.test(v.name);
 const isMaleRu = (v: SpeechSynthesisVoice) => /dmitry|maxim|pavel|yuri|aleksandr/i.test(v.name);
 
-export const listVoices = (): SpeechSynthesisVoice[] => {
+const listVoices = (): SpeechSynthesisVoice[] => {
   const all = window.speechSynthesis?.getVoices?.() ?? [];
   const prefix = SPEECH_LANG.slice(0, 2).toLowerCase();
   const ru = all.filter((v) => v?.lang?.toLowerCase().startsWith(prefix));
@@ -40,12 +41,9 @@ const readRate = () => {
   return Number.isFinite(raw) && raw >= 0.5 && raw <= 2 ? raw : 1;
 };
 
-export const readTtsEngine = () =>
-  localStorage.getItem(PrefKeys.ttsEngine) === TtsEngines.system ? TtsEngines.system : TtsEngines.gemini;
-
 export const readGeminiVoice = () => localStorage.getItem(PrefKeys.geminiVoice) || DEFAULT_GEMINI_VOICE;
 
-const splitSentences = (text: string, maxLen = 170): string[] => {
+export const splitSentences = (text: string, maxLen = 170): string[] => {
   const parts = text.match(/[^.!?]+[.!?]*/g) ?? [text];
   const chunks: string[] = [];
   let buf = "";
@@ -65,20 +63,18 @@ const splitSentences = (text: string, maxLen = 170): string[] => {
 export const stopSpeaking = () => {
   nextSpeechSeq();
   stopTtsAudio();
+  stopSystemAnimation();
   window.speechSynthesis?.cancel();
+  emitCaption("");
   emitSpeech(false, 0);
 };
 
-const speakSystem = (text: string, rate: number) => {
+const CAPTION_LEN = 120;
+
+const speakSystem = (text: string, rate: number, seq: number) => {
   const voice = pickVoice();
   if (!voice || !window.speechSynthesis) return false;
-  for (const chunk of splitSentences(text)) {
-    const utterance = new SpeechSynthesisUtterance(chunk);
-    utterance.lang = SPEECH_LANG;
-    utterance.rate = rate;
-    utterance.voice = voice;
-    window.speechSynthesis.speak(utterance);
-  }
+  speakSystemChunks(splitSentences(text, CAPTION_LEN), voice, rate, seq);
   return true;
 };
 
@@ -88,14 +84,10 @@ export const speak = (text: string) => {
   stopSpeaking();
   const seq = currentSpeechSeq();
   const rate = readRate();
+  const captions = splitSentences(cleaned.slice(0, TTS_MAX_CHARS), CAPTION_LEN);
 
-  if (readTtsEngine() === TtsEngines.system) {
-    if (!speakSystem(cleaned, rate)) void playOnlineTts(cleaned, rate, seq);
-    return;
-  }
-
-  void playOnlineTts(cleaned, rate, seq, readGeminiVoice()).then((ok) => {
-    if (!ok && seq === currentSpeechSeq()) speakSystem(cleaned, rate);
+  void playOnlineTts(cleaned, rate, seq, readGeminiVoice(), captions).then((ok) => {
+    if (!ok && seq === currentSpeechSeq()) speakSystem(cleaned, rate, seq);
   });
 };
 

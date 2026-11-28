@@ -4,6 +4,7 @@ import { getAutostart, setAutostart } from "@/shared/api";
 import { DEFAULT_MODEL, MODEL_PRESETS, PrefKeys } from "@/shared/config";
 import { listMics } from "@/shared/lib/voice";
 import { If } from "@/shared/ui";
+import { GoogleConnect } from "./ui/GoogleConnect";
 import { VoicePicker } from "./ui/VoicePicker";
 
 interface IProps {
@@ -16,6 +17,8 @@ interface IProps {
   jarvisStyle: boolean;
   wakeStatus: string;
   onToggleVoice: (on: boolean) => void;
+  conversation: boolean;
+  onToggleConversation: (on: boolean) => void;
   onToggleWake: (on: boolean) => void;
   onToggleJarvis: (on: boolean) => void;
   onSave: (apiKey: string | null, model: string, proxy: string) => void;
@@ -32,6 +35,8 @@ export const SettingsPanel = ({
   jarvisStyle,
   wakeStatus,
   onToggleVoice,
+  conversation,
+  onToggleConversation,
   onToggleWake,
   onToggleJarvis,
   onSave,
@@ -119,7 +124,12 @@ export const SettingsPanel = ({
         Отвечать голосом
         <Switch size="small" checked={voiceReplies} onChange={onToggleVoice} />
       </label>
+      <label className="flex items-center justify-between text-sm">
+        Режим разговора: слушать после ответа
+        <Switch size="small" checked={conversation} onChange={onToggleConversation} />
+      </label>
       <VoicePicker />
+      <GoogleConnect />
       <label className="flex items-center justify-between text-sm">
         Слушать слово «Феномен»
         <Switch size="small" checked={wakeWord} onChange={onToggleWake} />

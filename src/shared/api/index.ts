@@ -41,3 +41,14 @@ export const getAutostart = async () => (isTauri() ? invoke<boolean>(TauriComman
 export const setAutostart = (enabled: boolean) => invoke<boolean>(TauriCommands.setAutostart, { enabled });
 
 export const cancelGemini = () => invoke<void>(TauriCommands.geminiCancel);
+
+export const transcribeAudio = (audio: string) => invoke<string>(TauriCommands.transcribeAudio, { audio });
+
+export const pasteText = (text: string) => invoke<void>(TauriCommands.pasteText, { text });
+
+export const connectGoogle = (clientId: string, clientSecret: string) =>
+  invoke<void>(TauriCommands.googleConnect, { clientId, clientSecret });
+
+export const googleStatus = async () => (isTauri() ? invoke<boolean>(TauriCommands.googleStatus) : false);
+
+export const disconnectGoogle = () => invoke<void>(TauriCommands.googleDisconnect);

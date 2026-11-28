@@ -12,17 +12,26 @@ export const TauriCommands = {
   systemInfo: "system_info",
   verifyKey: "verify_key",
   loadWakeModel: "load_wake_model",
+  transcribeAudio: "transcribe_audio",
+  pasteText: "paste_text",
+  googleConnect: "google_connect",
+  googleStatus: "google_status",
+  googleDisconnect: "google_disconnect",
 } as const;
 
 export const AI_STUDIO_URL = "https://aistudio.google.com/apikey";
+export const GOOGLE_CONSOLE_URL = "https://console.cloud.google.com/apis/credentials";
 export const WAKE_WORD = "феномен";
-export const WAKE_GRAMMAR = JSON.stringify([WAKE_WORD, "[unk]"]);
+export const WAKE_GRAMMAR = JSON.stringify([WAKE_WORD, `${WAKE_WORD} просыпайся`, "[unk]"]);
 export const VOICE_SAMPLE_RATE = 16000;
 export const VOICE_MAX_SECONDS = 30;
 export const VOICE_NO_SPEECH_MS = 6000;
 export const SILENCE_RMS = 0.012;
 export const SILENCE_STOP_MS = 1500;
 export const SPEECH_LANG = "ru-RU";
+export const FOLLOW_UP_DELAY_MS = 350;
+export const BARGE_IN_RMS = 0.05;
+export const BARGE_IN_MS = 300;
 
 export const PrefKeys = {
   voiceReplies: "phenomen.voiceReplies",
@@ -35,12 +44,10 @@ export const PrefKeys = {
   micDevice: "phenomen.micDevice",
   theme: "phenomen.theme",
   jarvisStyle: "phenomen.jarvisStyle",
-  ttsEngine: "phenomen.ttsEngine",
   geminiVoice: "phenomen.geminiVoice",
+  conversation: "phenomen.conversation",
 } as const;
 
-export const TtsEngines = { gemini: "gemini", system: "system" } as const;
-export type TTtsEngine = (typeof TtsEngines)[keyof typeof TtsEngines];
 export const TTS_MAX_CHARS = 1200;
 export const DEFAULT_GEMINI_VOICE = "Charon";
 export const GEMINI_VOICES = [
@@ -96,6 +103,17 @@ export const TOOL_LABELS: Record<string, string> = {
   write_text_file: "✏️ Пишу файл",
   fetch_url: "🌐 Читаю страницу",
   run_command: "💻 Выполняю команду",
+  napominalka: "⏰ Напоминалка",
+  window_control: "🪟 Управляю окнами",
+  read_folder: "📚 Читаю документы в папке",
+  batch_rename: "✏️ Переименовываю файлы",
+  process_images: "🖼 Обрабатываю картинки",
+  gmail_search: "📧 Смотрю почту",
+  gmail_read: "📧 Читаю письмо",
+  gmail_draft: "📝 Пишу черновик",
+  gmail_send: "📤 Отправляю письмо",
+  calendar_events: "📅 Смотрю календарь",
+  calendar_create: "📅 Создаю событие",
 };
 
 export const AgentTexts = {
@@ -110,9 +128,15 @@ export const AgentTexts = {
   micDenied: "Нет доступа к микрофону. Разреши его в Параметры → Конфиденциальность → Микрофон.",
   wakeLoading: "Загружаю модель для слова «Феномен» (~45 МБ, один раз)…",
   wakeReady: "Слушаю. Скажи «Феномен», чтобы позвать меня.",
+  noConnection: "Не получилось связаться с Gemini. Проверь интернет или VPN и нажми «Повторить».",
+  waitingOnline: "📡 Нет интернета — отправлю, как только связь появится.",
 } as const;
 
 export const StoreNames = { history: "history", memory: "memory" } as const;
 export const REMINDER_EVENT = "reminder";
+export const PTT_EVENT = "push-to-talk";
+export const PTT_HOTKEY_LABEL = "Ctrl+Shift+M";
+export const DICTATE_EVENT = "dictate";
+export const DICTATE_HOTKEY_LABEL = "Ctrl+Shift+D";
 export const HISTORY_MAX_CONTENTS = 40;
 export const HISTORY_MAX_MESSAGES = 200;

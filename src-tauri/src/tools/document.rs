@@ -11,7 +11,7 @@ const MAX_INLINE_BYTES: u64 = 18 * 1024 * 1024;
 const MAX_TEXT_CHARS: usize = 200_000;
 const ENTITIES: [(&str, &str); 5] = [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&apos;", "'"), ("&amp;", "&")];
 
-fn mime_for(path: &Path) -> Option<&'static str> {
+pub(super) fn mime_for(path: &Path) -> Option<&'static str> {
     let ext = path.extension()?.to_string_lossy().to_lowercase();
     match ext.as_str() {
         "pdf" => Some("application/pdf"),
@@ -37,7 +37,7 @@ fn strip_xml(xml: &str) -> String {
     ENTITIES.iter().fold(out, |s, (from, to)| s.replace(from, to))
 }
 
-fn docx_text(bytes: &[u8]) -> Result<String, String> {
+pub(super) fn docx_text(bytes: &[u8]) -> Result<String, String> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| "файл повреждён или это не .docx")?;
     let mut xml = String::new();
     archive

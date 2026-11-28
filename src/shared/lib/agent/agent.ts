@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { prepareArgs } from "./args";
 import { AGENT_MAX_STEPS, AGENT_STEP_DELAY_MS, AgentTexts, HISTORY_MAX_CONTENTS, TauriCommands } from "@/shared/config";
 import { confirmationFor } from "./confirm";
 import { compactHistory } from "./history";
@@ -22,16 +23,19 @@ const sleepWithSignal = (ms: number, signal?: AbortSignal) =>
   });
 
 const runCall = async (fc: TPart, hooks: IAgentHooks) => {
-  const args = fc?.args ?? {};
+  const args = prepareArgs(fc?.name, fc?.args ?? {});
   const question = confirmationFor(fc?.name, args);
   const allowed = question ? await hooks.confirm(question) : true;
   if (!allowed) return { response: { error: AgentTexts.declined }, extra: [] };
   hooks.onTool(fc?.name);
   try {
     const raw = await invoke<TPart>(TauriCommands.runTool, { name: fc?.name, args });
-    const { inline_base64: data, inline_mime: mimeType, ...result } = raw ?? {};
-    const extra = data ? [{ inlineData: { mimeType, data } }] : [];
-    return { response: { result: data ? { ...result, attachment: "файл приложен ниже" } : result }, extra };
+    const { inline_base64: data, inline_mime: mimeType, inline_parts: parts, ...result } = raw ?? {};
+    const many: TPart[] = Array.isArray(parts)
+      ? parts.map((p: { mime: string; data: string }) => ({ inlineData: { mimeType: p?.mime, data: p?.data } }))
+      : [];
+    const extra = data ? [{ inlineData: { mimeType, data } }, ...many] : many;
+    return { response: { result: extra.length ? { ...result, attachment: "файлы приложены ниже" } : result }, extra };
   } catch (e) {
     return { response: { error: String(e) }, extra: [] };
   }

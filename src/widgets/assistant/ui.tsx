@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "antd";
 import { AudioOutlined, MessageOutlined, SettingOutlined, StopOutlined } from "@ant-design/icons";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -9,9 +9,9 @@ import { Onboarding } from "@/features/onboarding";
 import { SettingsPanel } from "@/features/settings-panel";
 import { PrefKeys } from "@/shared/config";
 import { usePref } from "@/shared/hooks";
-import { subscribeSpeechLevel } from "@/shared/lib/voice";
+import { subscribeSpeechCaption, subscribeSpeechLevel } from "@/shared/lib/voice";
 import { If, RobotCompanion, Tooltip, type TRobotState } from "@/shared/ui";
-import { useChat, useEscapeToHide, useSettings, useVoice, useWakeWord } from "./lib";
+import { modelLabel, useChat, useConversation, useDictation, useEscapeToHide, usePushToTalk, useSettings, useVoice, useWakeWord } from "./lib";
 
 export const Assistant = () => {
   const s = useSettings();
@@ -19,13 +19,39 @@ export const Assistant = () => {
   const [pinned, setPinned] = usePref(PrefKeys.alwaysOnTop, false);
   const [webSearch, setWebSearch] = usePref(PrefKeys.webSearch, false);
   const [jarvisStyle, setJarvisStyle] = usePref(PrefKeys.jarvisStyle, true);
+  const [conversation, setConversation] = usePref(PrefKeys.conversation, true);
   const [showChat, setShowChat] = useState(false);
   const [ttsSpeaking, setTtsSpeaking] = useState(false);
   const [ttsLevel, setTtsLevel] = useState(0);
+  const [caption, setCaption] = useState("");
   const chat = useChat(voiceReplies, webSearch);
-  const voice = useVoice(chat.busy, chat.sendAudio, chat.notify);
-  const wake = useWakeWord(voice.listenOnce, voice.recording || chat.busy || !s.settings.hasKey);
+  const turnEnd = useRef<() => void>(() => undefined);
+  const voice = useVoice(chat.busy, chat.sendAudio, chat.notify, () => turnEnd.current());
+  const talk = useConversation({
+    enabled: conversation,
+    speaking: ttsSpeaking,
+    busy: chat.busy,
+    recording: voice.recording,
+    listen: () => void voice.listenOnce(true),
+  });
+  turnEnd.current = talk.endTurn;
+  const sendTyped = (label: string, parts?: Parameters<typeof chat.sendMessage>[1]) => {
+    talk.endTurn();
+    void chat.sendMessage(label, parts);
+  };
+  const wake = useWakeWord(
+    (wasHidden) => {
+      if (wasHidden) setShowChat(false);
+      void voice.listenOnce(true);
+    },
+    voice.recording || chat.busy || ttsSpeaking || !s.settings.hasKey,
+  );
   useEscapeToHide(s.open, s.close, voice.cancel);
+  useDictation(chat.notify);
+  usePushToTalk(() => void voice.listenOnce(false), voice.finish);
+  const activeModel = modelLabel(chat.usage?.model ?? s.settings.model);
+
+  useEffect(() => subscribeSpeechCaption(setCaption), []);
 
   useEffect(
     () =>
@@ -72,11 +98,6 @@ export const Assistant = () => {
             "radial-gradient(circle at 50% 48%, rgba(255,138,0,0.20) 0%, rgba(255,183,3,0.07) 42%, transparent 76%)",
         }}
       >
-        {/* Full-width subtle HUD rings */}
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-          <div className="absolute h-[110vmin] w-[110vmin] rounded-full border border-orange-500/10" />
-          <div className="absolute h-[145vmin] w-[145vmin] rounded-full border border-dashed border-orange-400/10" />
-        </div>
         {/* Fullscreen interactive particle canvas (sphere in idle, disperses across screen on click/voice) */}
         <RobotCompanion
           fullscreen
@@ -86,7 +107,10 @@ export const Assistant = () => {
         />
 
         {/* Top bar: subtle controls */}
-        <div className="pointer-events-none absolute top-4 right-5 left-5 z-10 flex items-center justify-end">
+        <div className="pointer-events-none absolute top-4 right-5 left-5 z-10 flex items-center justify-between">
+          <span className="rounded-full bg-black/40 px-3 py-1 text-[11px] font-medium tracking-wider text-white backdrop-blur-md">
+            Модель: {activeModel}
+          </span>
           <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 backdrop-blur-md">
             <Tooltip title={wake.enabled ? "Просыпание «Феномен»: вкл" : "Включить просыпание «Феномен»"}>
               <Button
@@ -120,10 +144,10 @@ export const Assistant = () => {
           <span
             className={`text-sm font-semibold tracking-[0.42em] pl-[0.42em] uppercase transition-all duration-500 ${
               voice.recording
-                ? "scale-110 text-white drop-shadow-[0_0_12px_rgba(0,0,0,0.9)]"
+                ? "scale-110 text-amber-200 drop-shadow-[0_0_20px_rgba(255,190,60,0.85)]"
                 : chat.busy
-                  ? "animate-pulse text-white drop-shadow-[0_0_12px_rgba(0,0,0,0.9)]"
-                  : "text-white drop-shadow-[0_0_10px_rgba(0,0,0,0.85)]"
+                  ? "animate-pulse text-amber-100 drop-shadow-[0_0_18px_rgba(255,140,20,0.85)]"
+                  : "text-amber-100/90 drop-shadow-[0_0_14px_rgba(255,140,20,0.65)]"
             }`}
           >
             PHENOMEN
@@ -132,17 +156,11 @@ export const Assistant = () => {
 
         {/* Center status */}
         <div className="pointer-events-none relative z-10 mt-[46vh] flex flex-col items-center gap-2 px-6 text-center">
-          <span className="rounded-full bg-black/40 px-3 py-1 text-[11px] font-medium tracking-[0.22em] uppercase text-white backdrop-blur-md">
-            {voice.recording
-              ? "Слушаю…"
-              : chat.status
-                ? chat.status
-                : chat.busy
-                  ? "Обрабатываю запрос…"
-                  : wake.enabled
-                    ? "Скажите «Феномен» или нажмите на экран"
-                    : "Нажмите на сферу для голоса"}
-          </span>
+          <If condition={voice.recording || chat.busy || !!chat.status}>
+            <span className="rounded-full bg-black/40 px-3 py-1 text-[11px] font-medium tracking-[0.22em] uppercase text-white backdrop-blur-md">
+              {voice.recording ? "Слушаю…" : chat.status ? chat.status : "Обрабатываю запрос…"}
+            </span>
+          </If>
           <If condition={chat.busy}>
             <Button className="pointer-events-auto" size="small" danger icon={<StopOutlined />} onClick={chat.stop}>
               Остановить
@@ -151,7 +169,17 @@ export const Assistant = () => {
         </div>
 
         {/* Last dialogue card at bottom */}
-        <If condition={(!!lastUser || !!lastBot) && !voice.recording}>
+        <If condition={!!caption && !voice.recording}>
+          <div className="absolute right-8 bottom-8 left-8 z-10 flex justify-center">
+            <p
+              key={caption}
+              className="caption__line m-0 max-w-3xl rounded-2xl bg-black/55 px-5 py-3 text-center text-base leading-snug text-white backdrop-blur-md"
+            >
+              {caption}
+            </p>
+          </div>
+        </If>
+        <If condition={(!!lastUser || !!lastBot) && !voice.recording && !caption}>
           <div className="absolute right-8 bottom-6 left-8 z-10 flex flex-col gap-1 rounded-2xl border border-orange-500/20 bg-panel/65 px-5 py-3.5 backdrop-blur-md">
             <If condition={!!lastUser}>
               <p className="m-0 truncate text-xs text-muted">{lastUser?.text}</p>
@@ -204,12 +232,14 @@ export const Assistant = () => {
             onToggleVoice={setVoiceReplies}
             onToggleWake={wake.setEnabled}
             onToggleJarvis={setJarvisStyle}
+            conversation={conversation}
+            onToggleConversation={setConversation}
             onSave={s.save}
             onCancel={s.close}
           />
         </If>
         <div className="relative flex flex-1 flex-col overflow-hidden">
-          <ChatList messages={chat.messages} busy={chat.busy} onAnswer={chat.answer} onPick={chat.sendText} />
+          <ChatList messages={chat.messages} busy={chat.busy} onAnswer={chat.answer} onRetry={chat.retry} onPick={chat.sendText} />
         </div>
         <ChatInput
           busy={chat.busy}
@@ -218,7 +248,7 @@ export const Assistant = () => {
           focusSignal={chat.focusSignal}
           recording={voice.recording}
           micLevel={voice.micLevel}
-          onSend={chat.sendMessage}
+          onSend={sendTyped}
           onStop={chat.stop}
           onToggleMic={voice.toggleMic}
         />
